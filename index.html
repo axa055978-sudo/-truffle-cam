@@ -934,9 +934,15 @@ function doCoordSearch(){
   var parts=val.replace(/[،؛]/g,',').split(',');
   if(parts.length<2){parts=val.split(/\s+/);}
   if(parts.length<2){showMsg('أدخل الإحداثيات: خط العرض ، خط الطول');return;}
-  var lat=parseFloat(parts[0].trim());
-  var lng=parseFloat(parts[1].trim());
-  if(isNaN(lat)||isNaN(lng)||lat<-90||lat>90||lng<-180||lng>180){showMsg('إحداثيات غير صحيحة');return;}
+  var v1=parseFloat(parts[0].trim());
+  var v2=parseFloat(parts[1].trim());
+  if(isNaN(v1)||isNaN(v2)){showMsg('إحداثيات غير صحيحة');return;}
+  // Auto-detect: Saudi lat=16-33, lng=34-56. If swapped, fix it
+  var lat,lng;
+  if(v1>=34&&v1<=56&&v2>=16&&v2<=33){lat=v2;lng=v1;}
+  else if(v1>=16&&v1<=33&&v2>=34&&v2<=56){lat=v1;lng=v2;}
+  else{lat=v1;lng=v2;}
+  if(lat<-90||lat>90||lng<-180||lng>180){showMsg('إحداثيات غير صحيحة');return;}
   if(!glMap){showMsg('الخريطة لم تتحمل بعد');return;}
   glMap.flyTo({center:[lng,lat],zoom:14,duration:1500});
   if(coordSearchMarker){coordSearchMarker.remove();coordSearchMarker=null;}
