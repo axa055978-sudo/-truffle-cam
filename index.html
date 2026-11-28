@@ -155,6 +155,29 @@ nav button .ni svg{width:100%;height:100%}
 .map-legend{position:absolute;bottom:8px;left:8px;display:flex;gap:8px;z-index:1000;flex-wrap:wrap}
 .legend-item{display:flex;align-items:center;gap:3px;font-size:8px;color:var(--dim);font-weight:600}
 .legend-dot{width:6px;height:6px;border-radius:50%}
+/* Floating compass on map */
+.map-compass{position:absolute;top:60px;right:8px;z-index:1000;width:72px;height:72px;cursor:pointer}
+.mc-ring{width:72px;height:72px;border-radius:50%;background:rgba(22,19,16,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1.5px solid var(--dim3);position:relative;display:flex;align-items:center;justify-content:center;transition:transform .3s ease-out}
+.mc-dirs{position:absolute;inset:0;font-size:8px;font-weight:800;color:var(--dim)}
+.mc-dirs span{position:absolute}
+.mc-dirs .mc-n{top:5px;left:50%;transform:translateX(-50%);color:var(--red)}
+.mc-dirs .mc-s{bottom:5px;left:50%;transform:translateX(-50%)}
+.mc-dirs .mc-e{right:7px;top:50%;transform:translateY(-50%)}
+.mc-dirs .mc-w{left:7px;top:50%;transform:translateY(-50%)}
+.mc-needle{position:absolute;top:50%;left:50%;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:22px solid var(--red);transform-origin:center center;transform:translate(-50%,-85%)}
+.mc-needle::after{content:'';width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:16px solid var(--dim2);position:absolute;top:22px;left:-4px}
+.mc-dot{width:5px;height:5px;border-radius:50%;background:#fff;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1}
+.mc-deg{position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:800;color:var(--text);white-space:nowrap;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+/* Track recording btn */
+.map-track-btn{position:absolute;top:100px;left:8px;background:rgba(22,19,16,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1.5px solid var(--dim3);color:var(--dim);padding:7px 12px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;z-index:1000;display:flex;align-items:center;gap:5px}
+.map-track-btn.recording{border-color:var(--red);color:var(--red);animation:recBlink 1.2s infinite}
+@keyframes recBlink{0%,100%{opacity:1}50%{opacity:.5}}
+/* Info bar */
+.map-info-bar{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);z-index:1000;background:rgba(22,19,16,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1.5px solid var(--dim3);border-radius:12px;padding:6px 14px;display:flex;gap:14px;direction:rtl;align-items:center;white-space:nowrap}
+.mib-item{text-align:center}
+.mib-val{font-size:13px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
+.mib-label{font-size:7px;color:var(--dim);font-weight:600;letter-spacing:.3px;margin-top:1px}
+.mib-sep{width:1px;height:22px;background:var(--dim3)}
 /* MapLibre overrides */
 .maplibregl-popup-content{background:var(--card)!important;color:var(--text)!important;border-radius:10px!important;border:1px solid var(--dim3)!important;box-shadow:0 4px 20px rgba(0,0,0,.5)!important;padding:10px 14px!important}
 .maplibregl-popup-anchor-bottom .maplibregl-popup-tip{border-top-color:var(--card)!important}
@@ -282,11 +305,27 @@ nav button .ni svg{width:100%;height:100%}
 
     <div id="map-view" class="show">
       <div class="coord-search" id="coord-search">
-        <input id="coord-input" type="text" inputmode="decimal" placeholder="خط العرض ، خط الطول" dir="ltr">
+        <input id="coord-input" type="text" inputmode="text" placeholder="26.38 , 44.41  أو  26°23'N 44°24'E" dir="ltr">
         <button id="coord-go">ابحث</button>
       </div>
       <button class="map-layer-btn" id="map-layer-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>صحراوية</button>
+      <button class="map-track-btn" id="map-track-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:14px;height:14px"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>تسجيل</button>
+      <div class="map-compass" id="map-compass">
+        <div class="mc-ring" id="mc-ring">
+          <div class="mc-dirs"><span class="mc-n">ش</span><span class="mc-s">ج</span><span class="mc-e">شر</span><span class="mc-w">غ</span></div>
+          <div class="mc-needle" id="mc-needle"></div>
+          <div class="mc-dot"></div>
+        </div>
+        <div class="mc-deg" id="mc-deg">—°</div>
+      </div>
       <div id="map-container"></div>
+      <div class="map-info-bar" id="map-info-bar">
+        <div class="mib-item"><div class="mib-val" id="mib-speed">—</div><div class="mib-label">كم/س</div></div>
+        <div class="mib-sep"></div>
+        <div class="mib-item"><div class="mib-val" id="mib-alt">—</div><div class="mib-label">ارتفاع م</div></div>
+        <div class="mib-sep"></div>
+        <div class="mib-item"><div class="mib-val" id="mib-coords">—</div><div class="mib-label">إحداثيات</div></div>
+      </div>
       <div class="map-legend">
         <div class="legend-item"><div class="legend-dot" style="background:var(--gold)"></div>فقع</div>
         <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div>فياض</div>
@@ -337,7 +376,7 @@ nav button .ni svg{width:100%;height:100%}
 
 // ========== STATE ==========
 var scanning=false,scanTmr=null,stream=null,camOK=false;
-var gLat=null,gLng=null,gSpeed=null,flashOn=false;
+var gLat=null,gLng=null,gSpeed=null,gAlt=null,flashOn=false;
 var hist=[];
 try{hist=JSON.parse(localStorage.getItem('trf_hist2')||'[]')}catch(e){hist=[];}
 var navTarget=null;
@@ -376,12 +415,15 @@ if(navigator.geolocation){
   navigator.geolocation.watchPosition(function(p){
     gLat=p.coords.latitude;gLng=p.coords.longitude;
     gSpeed=p.coords.speed;
+    gAlt=p.coords.altitude;
     var badge=document.getElementById('gps-badge');
     badge.style.display='inline';
     badge.innerHTML='<svg style="width:12px;height:12px;vertical-align:-1px;margin-left:4px" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/></svg> '+gLat.toFixed(4)+', '+gLng.toFixed(4);
     var mapGps=document.getElementById('map-gps');if(mapGps)mapGps.textContent=gLat.toFixed(5)+', '+gLng.toFixed(5);
     updateNavPanel();
     updateMapSVG();
+    updateInfoBar();
+    addTrackPoint();
   },function(){
     var badge=document.getElementById('gps-badge');
     badge.style.display='inline';badge.textContent='غير متاح';
@@ -405,6 +447,7 @@ function handleOrientation(e){
   if(e.webkitCompassHeading!==undefined) deviceHeading=e.webkitCompassHeading;
   else if(e.alpha!==null) deviceHeading=(360-e.alpha)%360;
   updateNavPanel();
+  updateFloatingCompass();
 }
 initCompass();
 
@@ -928,15 +971,68 @@ var coordSearchMarker=null;
 var coordSearchPopup=null;
 document.getElementById('coord-go').addEventListener('click',function(){doCoordSearch();});
 document.getElementById('coord-input').addEventListener('keydown',function(e){if(e.key==='Enter')doCoordSearch();});
+// Parse DMS string like "26°23'21.37"N" or "26 23 21.37" to decimal
+function parseDMS(str){
+  str=str.trim();
+  // Check for degree symbol patterns: 26°23'21.37" or 26°23'21.37"N
+  var dmsMatch=str.match(/(-?\d+)[°º]\s*(\d+)[''′]\s*(\d+\.?\d*)[""″]?\s*([NSEWnsewشجغ]?)/);
+  if(dmsMatch){
+    var d=parseFloat(dmsMatch[1]);
+    var m=parseFloat(dmsMatch[2]);
+    var s=parseFloat(dmsMatch[3]);
+    var dir=dmsMatch[4].toUpperCase();
+    var dec=Math.abs(d)+m/60+s/3600;
+    if(d<0||dir==='S'||dir==='W'||dir==='ج'||dir==='غ') dec=-dec;
+    return dec;
+  }
+  // Check degree-minute only: 26°23.456' or 26°23'
+  var dmMatch=str.match(/(-?\d+)[°º]\s*(\d+\.?\d*)[''′]?\s*([NSEWnsewشجغ]?)/);
+  if(dmMatch){
+    var d=parseFloat(dmMatch[1]);
+    var m=parseFloat(dmMatch[2]);
+    var dir=dmMatch[3].toUpperCase();
+    var dec=Math.abs(d)+m/60;
+    if(d<0||dir==='S'||dir==='W'||dir==='ج'||dir==='غ') dec=-dec;
+    return dec;
+  }
+  // Check degree-only with letter: 26.389°N
+  var degMatch=str.match(/(-?\d+\.?\d*)[°º]?\s*([NSEWnsewشجغ])/);
+  if(degMatch){
+    var dec=parseFloat(degMatch[1]);
+    var dir=degMatch[2].toUpperCase();
+    if(dir==='S'||dir==='W'||dir==='ج'||dir==='غ') dec=-dec;
+    return dec;
+  }
+  // Plain decimal
+  var num=parseFloat(str);
+  return isNaN(num)?null:num;
+}
+
 function doCoordSearch(){
   var val=document.getElementById('coord-input').value.trim();
   if(!val)return;
+  var v1,v2;
+  // Try splitting by comma first
   var parts=val.replace(/[،؛]/g,',').split(',');
-  if(parts.length<2){parts=val.split(/\s+/);}
-  if(parts.length<2){showMsg('أدخل الإحداثيات: خط العرض ، خط الطول');return;}
-  var v1=parseFloat(parts[0].trim());
-  var v2=parseFloat(parts[1].trim());
-  if(isNaN(v1)||isNaN(v2)){showMsg('إحداثيات غير صحيحة');return;}
+  if(parts.length>=2){
+    v1=parseDMS(parts[0]);
+    v2=parseDMS(parts[1]);
+  }else{
+    // Try splitting by NSEW letters (e.g. "26°23'N 44°24'E")
+    var nsewSplit=val.match(/([^NSEWnsewشجغ]*[NSEWnsewشجغ])\s+([^NSEWnsewشجغ]*[NSEWnsewشجغ]?.*)/);
+    if(nsewSplit){
+      v1=parseDMS(nsewSplit[1]);
+      v2=parseDMS(nsewSplit[2]);
+    }else{
+      // Try space-separated simple decimals
+      var spaceParts=val.split(/\s+/);
+      if(spaceParts.length>=2){
+        v1=parseDMS(spaceParts[0]);
+        v2=parseDMS(spaceParts[1]);
+      }
+    }
+  }
+  if(v1===null||v1===undefined||v2===null||v2===undefined){showMsg('أدخل الإحداثيات: خط العرض ، خط الطول');return;}
   // Auto-detect: Saudi lat=16-33, lng=34-56. If swapped, fix it
   var lat,lng;
   if(v1>=34&&v1<=56&&v2>=16&&v2<=33){lat=v2;lng=v1;}
@@ -1053,6 +1149,8 @@ function initMap(){
       addLocationMarkers();
       updateUserMarker();
       addNavLine();
+      trackLayerAdded=false;
+      if(trackPoints.length>=2) drawTrack();
     });
   }catch(e){
     document.getElementById('map-container').innerHTML='<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--dim);font-size:13px;text-align:center;padding:20px">يتطلب اتصال بالإنترنت لتحميل الخريطة</div>';
@@ -1195,6 +1293,88 @@ document.getElementById('map-layer-btn').addEventListener('click',function(){
 // Compat wrappers
 function updateMapSVG(){refreshMapData();}
 function renderLocs(){refreshMapData();}
+
+// ===== FLOATING COMPASS =====
+function updateFloatingCompass(){
+  var deg=deviceHeading!==null?deviceHeading:0;
+  var ringEl=document.getElementById('mc-ring');
+  var degEl=document.getElementById('mc-deg');
+  if(ringEl) ringEl.style.transform='rotate('+ (-deg) +'deg)';
+  if(degEl){
+    var dirs=['ش','ش.شر','شر.ش','شر','شر.ج','ج.شر','ج','ج.غ','غ.ج','غ','غ.ش','ش.غ'];
+    var label=dirs[Math.round(deg/30)%12];
+    degEl.textContent=Math.round(deg)+'° '+label;
+  }
+}
+
+// Compass click = center on user
+document.getElementById('map-compass').addEventListener('click',function(){
+  if(glMap&&gLat!==null) glMap.flyTo({center:[gLng,gLat],zoom:14,duration:1000});
+});
+
+// ===== TRACK RECORDING =====
+var trackRecording=false;
+var trackPoints=[];
+var trackStartTime=null;
+var trackLayerAdded=false;
+
+document.getElementById('map-track-btn').addEventListener('click',function(){
+  if(!trackRecording){
+    trackRecording=true;
+    trackPoints=[];
+    trackStartTime=Date.now();
+    if(gLat!==null) trackPoints.push([gLng,gLat]);
+    this.classList.add('recording');
+    this.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" style="width:14px;height:14px"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>إيقاف';
+    showMsg('بدأ تسجيل المسار');
+  }else{
+    trackRecording=false;
+    this.classList.remove('recording');
+    this.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:14px;height:14px"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>تسجيل';
+    var elapsed=Date.now()-trackStartTime;
+    var mins=Math.floor(elapsed/60000);
+    var totalDist=0;
+    for(var i=1;i<trackPoints.length;i++){
+      totalDist+=haversine(trackPoints[i-1][1],trackPoints[i-1][0],trackPoints[i][1],trackPoints[i][0]);
+    }
+    showMsg('تم تسجيل '+trackPoints.length+' نقطة — '+formatDist(totalDist)+' في '+mins+' دقيقة');
+  }
+});
+
+function addTrackPoint(){
+  if(!trackRecording||gLat===null) return;
+  var last=trackPoints.length>0?trackPoints[trackPoints.length-1]:null;
+  if(last&&haversine(last[1],last[0],gLat,gLng)<0.005) return; // skip if <5m
+  trackPoints.push([gLng,gLat]);
+  drawTrack();
+}
+
+function drawTrack(){
+  if(!glMap||trackPoints.length<2) return;
+  try{
+    if(glMap.getSource('track-line')){
+      glMap.getSource('track-line').setData({type:'Feature',geometry:{type:'LineString',coordinates:trackPoints}});
+    }else{
+      glMap.addSource('track-line',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:trackPoints}}});
+      glMap.addLayer({id:'track-line-layer',type:'line',source:'track-line',paint:{'line-color':'#5B9BD5','line-width':3,'line-opacity':0.8}});
+      trackLayerAdded=true;
+    }
+  }catch(e){}
+}
+
+// ===== INFO BAR =====
+var gAlt=null;
+function updateInfoBar(){
+  var speedEl=document.getElementById('mib-speed');
+  var altEl=document.getElementById('mib-alt');
+  var coordsEl=document.getElementById('mib-coords');
+  if(speedEl){
+    var spd=(gSpeed&&gSpeed>0.5)?(gSpeed*3.6).toFixed(0):'0';
+    speedEl.textContent=spd;
+  }
+  if(altEl) altEl.textContent=gAlt!==null?Math.round(gAlt):'—';
+  if(coordsEl&&gLat!==null) coordsEl.textContent=gLat.toFixed(4)+', '+gLng.toFixed(4);
+}
 
 // ========== SERVICE WORKER ==========
 if('serviceWorker' in navigator&&location.protocol==='https:'){
