@@ -205,7 +205,7 @@ nav button .ni svg{width:100%;height:100%}
 .loc-dot{border-radius:50%;border:3px solid rgba(255,255,255,.97);flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,.6),0 0 0 2px rgba(0,0,0,.15);transition:transform .15s}
 .loc-dot.dot-truffle{box-shadow:0 2px 8px rgba(212,165,74,.7),0 0 16px rgba(212,165,74,.3),0 0 0 2px rgba(212,165,74,.2)}
 .loc-dot.dot-faydah{box-shadow:0 2px 8px rgba(98,168,66,.6),0 0 14px rgba(98,168,66,.25),0 0 0 2px rgba(98,168,66,.15)}
-.loc-name{font-size:15px;font-weight:900;letter-spacing:-.2px;direction:rtl;pointer-events:none;paint-order:stroke fill;-webkit-text-stroke:3.5px rgba(255,255,255,.95);text-shadow:0 1px 4px rgba(0,0,0,.5),0 0 10px rgba(255,255,255,.7)}
+.loc-name{font-size:16px;font-weight:900;letter-spacing:-.2px;direction:rtl;pointer-events:none;paint-order:stroke fill;-webkit-text-stroke:4px rgba(255,255,255,.97);text-shadow:0 2px 5px rgba(0,0,0,.6),0 0 12px rgba(255,255,255,.8)}
 
 /* ===== TIPS TAB ===== */
 #t-tips{padding:14px 16px}
@@ -266,9 +266,11 @@ nav button .ni svg{width:100%;height:100%}
 
       <div id="cam-fb" style="display:none">
         <div class="fb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:40px;height:40px"><rect x="2" y="6" width="20" height="14" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 6l1-3h6l1 3"/></svg></div>
-        <span>الكاميرا غير متاحة<br>اضغط لاختيار صورة من المعرض</span>
+        <span id="cam-fb-msg">الكاميرا غير متاحة<br>اضغط لاختيار صورة من المعرض</span>
         <input type="file" id="f-input" accept="image/*" capture="environment">
-        <button class="fb-btn" onclick="document.getElementById('f-input').click()">اختر صورة</button>
+        <button class="fb-btn" id="btn-native-cam" style="display:none;margin-top:16px;padding:14px 32px;background:linear-gradient(135deg,var(--gold),var(--brown));" onclick="if(window.webkit&&window.webkit.messageHandlers.nativeCamera)window.webkit.messageHandlers.nativeCamera.postMessage('open')">التقط صورة</button>
+        <button class="fb-btn" id="btn-native-gal" style="display:none;margin-top:8px;padding:12px 28px;background:rgba(255,255,255,.1);border:1px solid var(--dim3);" onclick="if(window.webkit&&window.webkit.messageHandlers.nativeGallery)window.webkit.messageHandlers.nativeGallery.postMessage('open')">اختر من المعرض</button>
+        <button class="fb-btn" id="btn-web-gal" onclick="document.getElementById('f-input').click()">اختر صورة</button>
       </div>
 
       <div id="cam-ctrl">
@@ -485,7 +487,44 @@ initCompass();
 
 // ========== CAMERA ==========
 var camRetries=0;
+var isNativeApp=!!(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.nativeCamera);
+
+// Native camera callback — receives base64 image from Swift
+window.nativeCameraCallback=function(dataUrl){
+  var img=new Image();
+  img.onload=function(){
+    cvs.width=img.width;cvs.height=img.height;
+    ctx.drawImage(img,0,0);
+    camOK=true;
+    var r=analyze();showRes(r);resPanel.style.display='block';
+    var tc=document.createElement('canvas');tc.width=120;tc.height=90;
+    tc.getContext('2d').drawImage(img,0,0,120,90);
+    r.thumb=tc.toDataURL('image/jpeg',0.6);
+    r.time=Date.now();r.lat=gLat;r.lng=gLng;
+    hist.unshift(r);if(hist.length>50)hist.pop();
+    try{localStorage.setItem('trf_hist2',JSON.stringify(hist));}catch(ex){}
+    showMsg('تم تحليل الصورة وحفظ النتيجة');
+  };
+  img.src=dataUrl;
+};
+window.nativeCameraError=function(msg){
+  showMsg(msg);
+};
+
 function startCam(){
+  // Native app mode — show native camera buttons
+  if(isNativeApp){
+    document.getElementById('cam-fb').style.display='flex';
+    vid.style.display='none';
+    document.getElementById('cam-fb-msg').innerHTML='التقط صورة بالكاميرا أو اختر من المعرض';
+    document.getElementById('btn-native-cam').style.display='block';
+    document.getElementById('btn-native-gal').style.display='block';
+    document.getElementById('btn-web-gal').style.display='none';
+    camOK=true;
+    resPanel.style.display='block';
+    return;
+  }
+  // Web mode — try getUserMedia
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     document.getElementById('cam-fb').style.display='flex';vid.style.display='none';return;
   }
@@ -495,7 +534,6 @@ function startCam(){
     document.getElementById('cam-fb').style.display='none';
     vid.style.display='block';resPanel.style.display='block';
   }).catch(function(err){
-    // Retry with simpler constraints
     if(camRetries<2){
       camRetries++;
       navigator.mediaDevices.getUserMedia({video:true,audio:false}).then(function(s){
@@ -545,6 +583,7 @@ document.getElementById('btn-flash').addEventListener('click',function(){
 
 // ========== SCAN ==========
 document.getElementById('btn-scan').addEventListener('click',function(){
+  if(isNativeApp){window.webkit.messageHandlers.nativeCamera.postMessage('scan');return;}
   if(scanning)stopScan();else startScan();
 });
 function startScan(){
@@ -569,6 +608,7 @@ function doScan(){
 
 // ========== CAPTURE ==========
 document.getElementById('btn-cap').addEventListener('click',function(){
+  if(isNativeApp){window.webkit.messageHandlers.nativeCamera.postMessage('capture');return;}
   if(!camOK)return;
   cvs.width=vid.videoWidth||640;cvs.height=vid.videoHeight||480;
   ctx.drawImage(vid,0,0);
@@ -1383,9 +1423,9 @@ function updateMarkerLabels(){
     // Zoom thresholds per category — truffle always shown
     var isNav=navTarget&&navTarget.name===loc.name;
     if(!isNav){
-      if(loc.cat==='truffle'&&zoom<4.5){label.style.display='none';continue;}
-      else if(loc.cat==='faydah'&&zoom<5.5){label.style.display='none';continue;}
-      else if(zoom<6.5){label.style.display='none';continue;}
+      if(loc.cat==='truffle'&&zoom<3.5){label.style.display='none';continue;}
+      else if(loc.cat==='faydah'&&zoom<4.5){label.style.display='none';continue;}
+      else if(zoom<5.5){label.style.display='none';continue;}
     }
     var p=glMap.project([loc.lng,loc.lat]);
     var width=Math.max(40,Math.min(140,(loc.name||'').length*8+12));
@@ -1400,7 +1440,7 @@ function updateMarkerLabels(){
 function addLocationMarkers(){
   for(var i=0;i<locMarkers.length;i++) locMarkers[i].remove();
   locMarkers=[];
-  var catSizes={truffle:18,faydah:14,wadi:10,shaaban:10,well:10};
+  var catSizes={truffle:22,faydah:18,wadi:14,shaaban:14,well:12};
   for(var i=0;i<LOCS.length;i++){
     var loc=LOCS[i], col=catColors[loc.cat]||'#888';
     var textCol=catTextColors[loc.cat]||'#333';
