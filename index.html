@@ -191,7 +191,7 @@ nav button .ni svg{width:100%;height:100%}
 .user-dot{width:14px;height:14px;background:#5B9BD5;border:2px solid #fff;border-radius:50%;box-shadow:0 0 8px rgba(91,155,213,.6);animation:locPulse 2s infinite}
 @keyframes locPulse{0%{box-shadow:0 0 0 0 rgba(91,155,213,.6)}70%{box-shadow:0 0 0 12px rgba(91,155,213,0)}100%{box-shadow:0 0 0 0 rgba(91,155,213,0)}}
 .popup-nav-btn{display:block;margin-top:8px;padding:10px 10px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#000;border:none;border-radius:8px;font-size:13px;font-weight:800;cursor:pointer;width:100%;text-align:center;letter-spacing:.3px}
-.popup-gmaps-btn{display:block;margin-top:6px;padding:9px 10px;background:linear-gradient(135deg,#4285F4,#3367D6);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;width:100%;text-align:center;letter-spacing:.3px;text-decoration:none}
+.map-recenter-btn{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);background:var(--gold);color:#000;border:none;border-radius:20px;padding:8px 18px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.4);display:none;z-index:9;white-space:nowrap;font-family:-apple-system,sans-serif}
 .popup-terrain{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:6px;font-size:9px;font-weight:700;border:1px solid var(--dim3)}
 .loc-marker{display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;direction:rtl}
 .loc-dot{border-radius:50%;border:2.5px solid rgba(255,255,255,.95);flex-shrink:0;box-shadow:0 1px 4px rgba(0,0,0,.5)}
@@ -320,6 +320,7 @@ nav button .ni svg{width:100%;height:100%}
         <div class="mc-deg" id="mc-deg">—°</div>
       </div>
       <div id="map-container"></div>
+      <button class="map-recenter-btn" id="map-recenter-btn">📍 تتبع موقعي</button>
       <div class="map-info-bar" id="map-info-bar">
         <div class="mib-item"><div class="mib-val" id="mib-speed">—</div><div class="mib-label">كم/س</div></div>
         <div class="mib-sep"></div>
@@ -425,6 +426,11 @@ if(navigator.geolocation){
     updateMapSVG();
     updateInfoBar();
     addTrackPoint();
+    // Follow mode: keep user centered during navigation
+    if(navFollowMode&&navTarget&&glMap){
+      glMap.panTo([gLng,gLat],{duration:600});
+      addNavLine();
+    }
   },function(){
     var badge=document.getElementById('gps-badge');
     badge.style.display='inline';badge.textContent='غير متاح';
@@ -1063,8 +1069,24 @@ function doCoordSearch(){
 
 // Nav close
 document.getElementById('nav-close').addEventListener('click',function(){
-  navTarget=null;document.getElementById('nav-panel').classList.remove('active');
+  navTarget=null;navFollowMode=false;
+  document.getElementById('nav-panel').classList.remove('active');
+  showRecenterBtn(false);
   refreshMapData();
+});
+
+// Re-center button
+function showRecenterBtn(show){
+  var btn=document.getElementById('map-recenter-btn');
+  if(btn) btn.style.display=show?'block':'none';
+}
+document.getElementById('map-recenter-btn').addEventListener('click',function(){
+  navFollowMode=true;
+  showRecenterBtn(false);
+  if(glMap&&gLat!==null){
+    glMap.flyTo({center:[gLng,gLat],zoom:Math.max(glMap.getZoom(),12),duration:800});
+    addNavLine();
+  }
 });
 
 // ===== MATH =====
@@ -1106,9 +1128,20 @@ function updateNavPanel(){
   document.getElementById('compass-arrow').style.transform='translate(-50%,-85%) rotate('+arrowDeg+'deg)';
 }
 
+var navFollowMode=false;
 function startNav(loc){
   navTarget=loc;document.getElementById('nav-panel').classList.add('active');
+  navFollowMode=true;
   updateNavPanel();refreshMapData();
+  // Fly map to show both user and destination
+  if(glMap&&gLat!==null){
+    var bounds=new maplibregl.LngLatBounds();
+    bounds.extend([gLng,gLat]);
+    bounds.extend([loc.lng,loc.lat]);
+    glMap.fitBounds(bounds,{padding:{top:80,bottom:40,left:40,right:40},maxZoom:12,duration:1200});
+  }else if(glMap){
+    glMap.flyTo({center:[loc.lng,loc.lat],zoom:10,duration:1000});
+  }
 }
 window.startNavFromMap=function(name){
   for(var i=0;i<LOCS.length;i++){
@@ -1159,6 +1192,8 @@ function initMap(){
     glMap.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-left');
     glMap.on('move',updateMarkerLabels);
     glMap.on('zoom',updateMarkerLabels);
+    // Disable follow mode when user drags map manually
+    glMap.on('dragstart',function(){if(navFollowMode){navFollowMode=false;showRecenterBtn(true);}});
 
     glMap.on('style.load',function(){
       if(STYLES[currentStyleIdx].type==='vector'){
@@ -1288,7 +1323,7 @@ function addLocationMarkers(){
         }
         new maplibregl.Popup({offset:15,closeButton:true,maxWidth:'220px'})
           .setLngLat([loc.lng,loc.lat])
-          .setHTML('<div style="direction:rtl;font-family:-apple-system,sans-serif;min-width:130px"><b style="color:'+col+';font-size:15px">'+loc.name+'</b><br><span style="font-size:11px;color:#888">'+loc.region+'</span><br><span style="font-size:10px;color:#aaa">'+loc.desc+'</span>'+terrainHTML+distHTML+'<button class="popup-nav-btn" onclick="startNavFromMap(\''+loc.name.replace(/'/g,"\\'")+'\')">ابدأ الملاحة</button><a class="popup-gmaps-btn" href="https://www.google.com/maps/dir/?api=1&destination='+loc.lat+','+loc.lng+'&travelmode=driving" target="_blank">🧭 فتح في خرائط قوقل</a></div>')
+          .setHTML('<div style="direction:rtl;font-family:-apple-system,sans-serif;min-width:130px"><b style="color:'+col+';font-size:15px">'+loc.name+'</b><br><span style="font-size:11px;color:#888">'+loc.region+'</span><br><span style="font-size:10px;color:#aaa">'+loc.desc+'</span>'+terrainHTML+distHTML+'<button class="popup-nav-btn" onclick="startNavFromMap(\''+loc.name.replace(/'/g,"\\'")+'\')">ابدأ الملاحة</button></div>')
           .addTo(glMap);
       });
     })(loc,col,el);
@@ -1311,6 +1346,7 @@ function updateUserMarker(){
 function addNavLine(){
   if(!glMap) return;
   // remove old source/layer
+  try{if(glMap.getLayer('nav-line-glow')) glMap.removeLayer('nav-line-glow');}catch(e){}
   try{if(glMap.getLayer('nav-line-layer')) glMap.removeLayer('nav-line-layer');}catch(e){}
   try{if(glMap.getSource('nav-line')) glMap.removeSource('nav-line');}catch(e){}
   if(!navTarget||gLat===null) return;
@@ -1318,9 +1354,15 @@ function addNavLine(){
     type:'geojson',
     data:{type:'Feature',geometry:{type:'LineString',coordinates:[[gLng,gLat],[navTarget.lng,navTarget.lat]]}}
   });
+  // Glow layer behind
+  glMap.addLayer({
+    id:'nav-line-glow',type:'line',source:'nav-line',
+    paint:{'line-color':catColors[navTarget.cat]||'#D4A54A','line-width':8,'line-opacity':0.15,'line-blur':6}
+  });
+  // Main dashed line
   glMap.addLayer({
     id:'nav-line-layer',type:'line',source:'nav-line',
-    paint:{'line-color':catColors[navTarget.cat]||'#D4A54A','line-width':2,'line-dasharray':[4,3],'line-opacity':0.7}
+    paint:{'line-color':catColors[navTarget.cat]||'#D4A54A','line-width':3,'line-dasharray':[5,3],'line-opacity':0.85}
   });
 }
 
