@@ -37,30 +37,27 @@ jobs:
             var webView: WKWebView!
             override func viewDidLoad() {
               super.viewDidLoad()
+              view.backgroundColor = UIColor(red: 13/255, green: 11/255, blue: 9/255, alpha: 1)
               let config = WKWebViewConfiguration()
               config.allowsInlineMediaPlayback = true
               config.mediaTypesRequiringUserActionForPlayback = []
-              webView = WKWebView(frame: view.bounds, configuration: config)
-              webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+              webView = WKWebView(frame: .zero, configuration: config)
+              webView.translatesAutoresizingMaskIntoConstraints = false
               webView.navigationDelegate = self
               webView.scrollView.bounces = false
               webView.scrollView.contentInsetAdjustmentBehavior = .never
               webView.isOpaque = false
-              webView.backgroundColor = .black
-              view.backgroundColor = UIColor(red: 13/255, green: 11/255, blue: 9/255, alpha: 1)
+              webView.backgroundColor = .clear
               view.addSubview(webView)
-              if let htmlPath = Bundle.main.path(forResource: "index", ofType: "html") {
-                do {
-                  let html = try String(contentsOfFile: htmlPath, encoding: .utf8)
-                  webView.loadHTMLString(html, baseURL: Bundle.main.bundleURL)
-                } catch {
-                  webView.loadHTMLString("<h1>Error loading app</h1>", baseURL: nil)
-                }
+              NSLayoutConstraint.activate([
+                webView.topAnchor.constraint(equalTo: view.topAnchor),
+                webView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+                webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                webView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+              ])
+              if let htmlURL = Bundle.main.url(forResource: "index", withExtension: "html") {
+                webView.loadFileURL(htmlURL, allowingReadAccessTo: htmlURL.deletingLastPathComponent())
               }
-            }
-            override func viewDidLayoutSubviews() {
-              super.viewDidLayoutSubviews()
-              webView.frame = view.bounds
             }
             override var prefersStatusBarHidden: Bool { return true }
             override var preferredStatusBarStyle: UIStatusBarStyle { return .lightContent }
@@ -111,8 +108,19 @@ jobs:
 
       - name: Setup App Icon
         run: |
-          mkdir -p Resources/Assets.xcassets
-          cp -r AppIcon.appiconset Resources/Assets.xcassets/AppIcon.appiconset
+          mkdir -p Resources/Assets.xcassets/AppIcon.appiconset
+          cp AppIcon.appiconset/*.png Resources/Assets.xcassets/AppIcon.appiconset/
+          cp AppIcon.appiconset/Contents.json Resources/Assets.xcassets/AppIcon.appiconset/
+          cat > Resources/Assets.xcassets/Contents.json << 'ACJSON'
+          {
+            "info" : {
+              "author" : "xcode",
+              "version" : 1
+            }
+          }
+          ACJSON
+          echo "Asset catalog contents:"
+          find Resources/Assets.xcassets -type f | head -20
 
       - name: Create Xcode project spec
         run: |
@@ -125,6 +133,7 @@ jobs:
           settings:
             CODE_SIGNING_ALLOWED: "NO"
             CODE_SIGN_IDENTITY: ""
+            ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
           targets:
             TruffleDetector:
               type: application
@@ -132,7 +141,8 @@ jobs:
               sources:
                 - Sources
               resources:
-                - Resources
+                - path: Resources/Assets.xcassets
+                  type: folder
               info:
                 path: Resources/Info.plist
               settings:
