@@ -42,7 +42,7 @@ jobs:
 
             override func viewDidLoad() {
               super.viewDidLoad()
-              view.backgroundColor = UIColor(red: 13/255, green: 11/255, blue: 9/255, alpha: 1)
+              view.backgroundColor = UIColor(red: 18/255, green: 16/255, blue: 13/255, alpha: 1)
 
               let config = WKWebViewConfiguration()
               config.allowsInlineMediaPlayback = true
