@@ -159,8 +159,10 @@ nav button .ni svg{width:100%;height:100%}
 .map-layer-btn{position:absolute;top:120px;left:8px;background:rgba(22,19,16,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1.5px solid var(--dim3);color:var(--dim);padding:7px 12px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;z-index:1000;display:flex;align-items:center;gap:5px}
 .map-layer-btn svg{width:14px;height:14px}
 .map-legend{position:absolute;bottom:8px;left:8px;display:flex;gap:8px;z-index:1000;flex-wrap:wrap}
-.legend-item{display:flex;align-items:center;gap:3px;font-size:8px;color:var(--dim);font-weight:600}
-.legend-dot{width:6px;height:6px;border-radius:50%}
+.legend-item{display:flex;align-items:center;gap:3px;font-size:9px;color:var(--dim);font-weight:700;cursor:pointer;padding:4px 8px;border-radius:8px;background:rgba(22,19,16,.8);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--dim3);transition:opacity .2s}
+.legend-item.on{opacity:1}
+.legend-item:not(.on){opacity:.35}
+.legend-dot{width:8px;height:8px;border-radius:50%}
 /* Floating compass on map */
 .map-compass{position:absolute;top:60px;right:8px;z-index:1000;width:72px;height:72px;cursor:pointer}
 .mc-ring{width:72px;height:72px;border-radius:50%;background:rgba(22,19,16,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1.5px solid var(--dim3);position:relative;display:flex;align-items:center;justify-content:center;transition:transform .3s ease-out}
@@ -199,9 +201,11 @@ nav button .ni svg{width:100%;height:100%}
 .popup-nav-btn{display:block;margin-top:8px;padding:10px 10px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#000;border:none;border-radius:8px;font-size:13px;font-weight:800;cursor:pointer;width:100%;text-align:center;letter-spacing:.3px}
 .map-recenter-btn{position:absolute;bottom:140px;left:50%;transform:translateX(-50%);background:var(--gold);color:#000;border:none;border-radius:20px;padding:10px 20px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 2px 16px rgba(0,0,0,.5);display:none;z-index:9;white-space:nowrap;font-family:-apple-system,sans-serif}
 .popup-terrain{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:6px;font-size:9px;font-weight:700;border:1px solid var(--dim3)}
-.loc-marker{display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;direction:rtl}
-.loc-dot{border-radius:50%;border:2.5px solid rgba(255,255,255,.95);flex-shrink:0;box-shadow:0 1px 4px rgba(0,0,0,.5)}
-.loc-name{font-size:14px;font-weight:900;letter-spacing:-.2px;direction:rtl;pointer-events:none;paint-order:stroke fill;-webkit-text-stroke:3px rgba(255,255,255,.92);text-shadow:0 1px 3px rgba(0,0,0,.4),0 0 8px rgba(255,255,255,.6)}
+.loc-marker{display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap;direction:rtl}
+.loc-dot{border-radius:50%;border:3px solid rgba(255,255,255,.97);flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,.6),0 0 0 2px rgba(0,0,0,.15);transition:transform .15s}
+.loc-dot.dot-truffle{box-shadow:0 2px 8px rgba(212,165,74,.7),0 0 16px rgba(212,165,74,.3),0 0 0 2px rgba(212,165,74,.2)}
+.loc-dot.dot-faydah{box-shadow:0 2px 8px rgba(98,168,66,.6),0 0 14px rgba(98,168,66,.25),0 0 0 2px rgba(98,168,66,.15)}
+.loc-name{font-size:15px;font-weight:900;letter-spacing:-.2px;direction:rtl;pointer-events:none;paint-order:stroke fill;-webkit-text-stroke:3.5px rgba(255,255,255,.95);text-shadow:0 1px 4px rgba(0,0,0,.5),0 0 10px rgba(255,255,255,.7)}
 
 /* ===== TIPS TAB ===== */
 #t-tips{padding:14px 16px}
@@ -328,12 +332,12 @@ nav button .ni svg{width:100%;height:100%}
         <div class="mib-sep"></div>
         <div class="mib-item"><div class="mib-val" id="mib-coords">—</div><div class="mib-label">إحداثيات</div></div>
       </div>
-      <div class="map-legend">
-        <div class="legend-item"><div class="legend-dot" style="background:var(--gold)"></div>فقع</div>
-        <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div>فياض</div>
-        <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div>أودية</div>
-        <div class="legend-item"><div class="legend-dot" style="background:var(--cyan)"></div>شعبان</div>
-        <div class="legend-item"><div class="legend-dot" style="background:var(--amber)"></div>قلبان</div>
+      <div class="map-legend" id="map-legend">
+        <div class="legend-item on" data-cat="truffle"><div class="legend-dot" style="background:var(--gold)"></div>فقع <span class="legend-count"></span></div>
+        <div class="legend-item on" data-cat="faydah"><div class="legend-dot" style="background:var(--green)"></div>فياض</div>
+        <div class="legend-item on" data-cat="wadi"><div class="legend-dot" style="background:var(--blue)"></div>أودية</div>
+        <div class="legend-item on" data-cat="shaaban"><div class="legend-dot" style="background:var(--cyan)"></div>شعبان</div>
+        <div class="legend-item on" data-cat="well"><div class="legend-dot" style="background:var(--amber)"></div>قلبان</div>
       </div>
     </div>
   </section>
@@ -480,13 +484,30 @@ function handleOrientation(e){
 initCompass();
 
 // ========== CAMERA ==========
+var camRetries=0;
 function startCam(){
-  navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false}).then(function(s){
-    stream=s;vid.srcObject=s;vid.play();camOK=true;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    document.getElementById('cam-fb').style.display='flex';vid.style.display='none';return;
+  }
+  var constraints={video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false};
+  navigator.mediaDevices.getUserMedia(constraints).then(function(s){
+    stream=s;vid.srcObject=s;vid.play();camOK=true;camRetries=0;
     document.getElementById('cam-fb').style.display='none';
     vid.style.display='block';resPanel.style.display='block';
-  }).catch(function(){
-    document.getElementById('cam-fb').style.display='flex';vid.style.display='none';
+  }).catch(function(err){
+    // Retry with simpler constraints
+    if(camRetries<2){
+      camRetries++;
+      navigator.mediaDevices.getUserMedia({video:true,audio:false}).then(function(s){
+        stream=s;vid.srcObject=s;vid.play();camOK=true;
+        document.getElementById('cam-fb').style.display='none';
+        vid.style.display='block';resPanel.style.display='block';
+      }).catch(function(){
+        document.getElementById('cam-fb').style.display='flex';vid.style.display='none';
+      });
+    }else{
+      document.getElementById('cam-fb').style.display='flex';vid.style.display='none';
+    }
   });
 }
 
@@ -913,7 +934,7 @@ var LOCS=[
   {name:'أم قليب',region:'المنطقة الشرقية',lat:25.60,lng:48.80,cat:'truffle',desc:'الصمان — فقع كبير'},
   {name:'الرويضة',region:'الرياض',lat:25.80,lng:45.50,cat:'truffle',desc:'منطقة سدير — فقع سدير'},
 
-  // ===== فياض وروضات (16) =====
+  // ===== فياض وروضات (25) =====
   {name:'روضة خريم',region:'الرياض',lat:25.40,lng:47.30,cat:'faydah',desc:'محمية ملكية مشهورة بالفقع'},
   {name:'روضة نورة',region:'الرياض',lat:24.85,lng:46.72,cat:'faydah',desc:'شمال الرياض'},
   {name:'روضة التنهاة',region:'حائل',lat:27.03,lng:40.23,cat:'faydah',desc:'روضة واسعة — محمية طبيعية'},
@@ -930,6 +951,14 @@ var LOCS=[
   {name:'روضة الحسو',region:'الرياض',lat:24.80,lng:47.10,cat:'faydah',desc:'شرق الرياض'},
   {name:'فيضة أم غار',region:'حائل',lat:29.66,lng:43.11,cat:'faydah',desc:'منطقة حائل'},
   {name:'فيضة العشر',region:'حائل',lat:28.80,lng:42.50,cat:'faydah',desc:'شمال غرب حائل'},
+  {name:'فيضة السر',region:'القصيم',lat:26.20,lng:43.50,cat:'faydah',desc:'جنوب غرب القصيم'},
+  {name:'فيضة الحفنة',region:'حائل',lat:28.00,lng:41.80,cat:'faydah',desc:'شمال شرق حائل'},
+  {name:'روضة سدير',region:'الرياض',lat:25.80,lng:45.70,cat:'faydah',desc:'منطقة سدير — مشهورة بالربيع'},
+  {name:'روضة الجواء',region:'القصيم',lat:26.50,lng:43.50,cat:'faydah',desc:'جنوب غرب القصيم'},
+  {name:'فيضة البعايث',region:'حائل',lat:27.80,lng:42.30,cat:'faydah',desc:'شرق حائل'},
+  {name:'روضة قرية العليا',region:'الرياض',lat:25.90,lng:45.90,cat:'faydah',desc:'شمال شرق الرياض'},
+  {name:'فيضة الخرمة',region:'القصيم',lat:26.60,lng:43.20,cat:'faydah',desc:'غرب القصيم'},
+  {name:'روضة المحمل',region:'حائل',lat:27.50,lng:41.40,cat:'faydah',desc:'جنوب حائل'},
 
   // ===== أودية (17) =====
   {name:'وادي الرمة',region:'القصيم',lat:26.00,lng:42.00,cat:'wadi',desc:'أطول وادي — 600 كم',terrain:'ردمية'},
@@ -950,7 +979,7 @@ var LOCS=[
   {name:'وادي نمار',region:'الرياض',lat:24.57,lng:46.62,cat:'wadi',desc:'متنزه وسد نمار',terrain:'زقلة'},
   {name:'وادي تربة',region:'مكة',lat:21.20,lng:41.63,cat:'wadi',desc:'شرق الطائف',terrain:'زقلة'},
 
-  // ===== شعبان (17) =====
+  // ===== شعبان (27) =====
   {name:'شعيب الحيسية',region:'الرياض',lat:25.30,lng:46.50,cat:'shaaban',desc:'شرق الرياض',terrain:'ردمية'},
   {name:'شعيب لحا',region:'الرياض',lat:24.65,lng:46.63,cat:'shaaban',desc:'رافد وادي حنيفة',terrain:'ردمية'},
   {name:'شعيب الوقف',region:'القصيم',lat:26.00,lng:43.50,cat:'shaaban',desc:'وسط القصيم',terrain:'زقلة'},
@@ -968,6 +997,15 @@ var LOCS=[
   {name:'شعيب وبير',region:'الرياض',lat:24.70,lng:46.55,cat:'shaaban',desc:'غرب الرياض',terrain:'زقلة'},
   {name:'شعيب الأيسن',region:'الرياض',lat:24.62,lng:46.75,cat:'shaaban',desc:'شرق وادي حنيفة',terrain:'ردمية'},
   {name:'شعيب الودي',region:'القصيم',lat:26.06,lng:44.47,cat:'shaaban',desc:'شمال القصيم',terrain:'نفود'},
+  {name:'شعيب الغيل',region:'حائل',lat:27.70,lng:41.90,cat:'shaaban',desc:'شرق حائل',terrain:'نفود'},
+  {name:'شعيب السلمانية',region:'الرياض',lat:25.20,lng:46.00,cat:'shaaban',desc:'شمال غرب الرياض',terrain:'ردمية'},
+  {name:'شعيب صلبوخ',region:'الرياض',lat:25.35,lng:46.15,cat:'shaaban',desc:'منطقة صلبوخ',terrain:'ردمية'},
+  {name:'شعيب نساح',region:'الرياض',lat:24.80,lng:46.00,cat:'shaaban',desc:'غرب الرياض',terrain:'ردمية'},
+  {name:'شعيب الحيا',region:'حائل',lat:27.45,lng:41.75,cat:'shaaban',desc:'جنوب غرب حائل',terrain:'نفود'},
+  {name:'شعيب طلحة',region:'القصيم',lat:26.15,lng:43.60,cat:'shaaban',desc:'وسط القصيم',terrain:'زقلة'},
+  {name:'شعيب المنقا',region:'حائل',lat:28.00,lng:42.00,cat:'shaaban',desc:'شمال حائل',terrain:'نفود'},
+  {name:'شعيب الحصاة',region:'الرياض',lat:24.50,lng:46.40,cat:'shaaban',desc:'جنوب غرب الرياض',terrain:'ردمية'},
+  {name:'شعيب الأبطح',region:'حائل',lat:27.55,lng:41.60,cat:'shaaban',desc:'حائل — شعيب واسع',terrain:'نفود'},
 
   // ===== قلبان — آبار (16) =====
   {name:'قليب الحيد',region:'الرياض',lat:25.60,lng:45.80,cat:'well',desc:'قليب شمال الرياض'},
@@ -991,6 +1029,7 @@ var LOCS=[
 var mapVisible=true;
 var catColors={truffle:'#D4A54A',wadi:'#5B9BD5',faydah:'#62A842',shaaban:'#4DB8A8',well:'#D4A853'};
 var catTextColors={truffle:'#7A5518',wadi:'#1a5276',faydah:'#1b6b1b',shaaban:'#1a4a42',well:'#6b4e1f'};
+var hiddenCats={};
 
 // RTL text plugin for Arabic
 try{maplibregl.setRTLTextPlugin('https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js',null,true);}catch(e){}
@@ -1249,8 +1288,10 @@ function initMap(){
       attributionControl:true
     });
     glMap.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-left');
-    glMap.on('move',updateMarkerLabels);
-    glMap.on('zoom',updateMarkerLabels);
+    var labelTimer=null;
+    function throttledLabels(){if(!labelTimer){labelTimer=setTimeout(function(){updateMarkerLabels();labelTimer=null;},80);}}
+    glMap.on('move',throttledLabels);
+    glMap.on('zoom',throttledLabels);
     // Disable follow mode when user drags map manually
     glMap.on('dragstart',function(){if(navFollowMode){navFollowMode=false;showRecenterBtn(true);}});
 
@@ -1324,30 +1365,32 @@ var terrainIcons={'نفود':'۩','ردمية':'▪','زقلة':'▲'};
 function updateMarkerLabels(){
   if(!glMap||!locMarkers.length) return;
   var zoom=glMap.getZoom(), bounds=glMap.getBounds(), accepted=[];
-  if(zoom<7){
-    for(var h=0;h<locMarkers.length;h++){
-      var markerEl=locMarkers[h].getElement();
-      var hidden=markerEl.querySelector('.loc-name');
-      var selected=navTarget&&navTarget.name===locMarkers[h].__loc.name;
-      markerEl.style.display=(zoom<6&&!selected)?'none':'flex';
-      if(hidden) hidden.style.display='none';
-    }
-    return;
+  // Always show all dots — never hide markers (unless filtered)
+  for(var v=0;v<locMarkers.length;v++){
+    if(hiddenCats&&hiddenCats[locMarkers[v].__loc.cat]) locMarkers[v].getElement().style.display='none';
+    else locMarkers[v].getElement().style.display='flex';
   }
-  for(var v=0;v<locMarkers.length;v++) locMarkers[v].getElement().style.display='flex';
+  // Priority: truffle first, then faydah, then rest
   var ranked=locMarkers.slice().sort(function(a,b){
-    var rank={shaaban:0,wadi:1,faydah:2,well:3,truffle:4};
-    return (rank[a.__loc.cat]??5)-(rank[b.__loc.cat]??5);
+    var rank={truffle:4,faydah:3,well:2,wadi:1,shaaban:0};
+    return (rank[b.__loc.cat]||0)-(rank[a.__loc.cat]||0);
   });
   for(var i=0;i<ranked.length;i++){
     var marker=ranked[i], loc=marker.__loc;
     var label=marker.getElement().querySelector('.loc-name');
     if(!label) continue;
     if(!bounds.contains([loc.lng,loc.lat])){label.style.display='none';continue;}
+    // Zoom thresholds per category — truffle always shown
+    var isNav=navTarget&&navTarget.name===loc.name;
+    if(!isNav){
+      if(loc.cat==='truffle'&&zoom<4.5){label.style.display='none';continue;}
+      else if(loc.cat==='faydah'&&zoom<5.5){label.style.display='none';continue;}
+      else if(zoom<6.5){label.style.display='none';continue;}
+    }
     var p=glMap.project([loc.lng,loc.lat]);
-    var width=Math.max(50,Math.min(160,(loc.name||'').length*9+16));
-    var pad=zoom>=11?6:14;
-    var box={l:p.x-width-pad,r:p.x+18,t:p.y-15-pad,b:p.y+15+pad};
+    var width=Math.max(40,Math.min(140,(loc.name||'').length*8+12));
+    var pad=zoom>=10?4:zoom>=8?8:10;
+    var box={l:p.x-width-pad,r:p.x+16,t:p.y-12-pad,b:p.y+12+pad};
     var collision=accepted.some(function(q){return !(box.r<q.l||box.l>q.r||box.b<q.t||box.t>q.b);});
     if(!collision){label.style.display='inline';accepted.push(box);}
     else label.style.display='none';
@@ -1357,14 +1400,16 @@ function updateMarkerLabels(){
 function addLocationMarkers(){
   for(var i=0;i<locMarkers.length;i++) locMarkers[i].remove();
   locMarkers=[];
+  var catSizes={truffle:18,faydah:14,wadi:10,shaaban:10,well:10};
   for(var i=0;i<LOCS.length;i++){
     var loc=LOCS[i], col=catColors[loc.cat]||'#888';
     var textCol=catTextColors[loc.cat]||'#333';
     var isNav=navTarget&&navTarget.name===loc.name;
     var el=document.createElement('div');
     el.className='loc-marker';
-    var sz=isNav?16:12;
-    el.innerHTML='<div class="loc-dot" style="width:'+sz+'px;height:'+sz+'px;background:'+col+(isNav?';box-shadow:0 0 14px '+col:'')+'"></div><span class="loc-name" style="color:'+textCol+';display:none">'+loc.name+'</span>';
+    var sz=isNav?20:(catSizes[loc.cat]||12);
+    var dotClass='loc-dot'+(loc.cat==='truffle'?' dot-truffle':loc.cat==='faydah'?' dot-faydah':'');
+    el.innerHTML='<div class="'+dotClass+'" style="width:'+sz+'px;height:'+sz+'px;background:'+col+(isNav?';box-shadow:0 0 18px '+col:'')+'"></div><span class="loc-name" style="color:'+textCol+';display:none">'+loc.name+'</span>';
     var marker=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([loc.lng,loc.lat]).addTo(glMap);
     marker.__loc=loc;
     (function(loc,col,element){
@@ -1447,6 +1492,22 @@ document.getElementById('map-layer-btn').addEventListener('click',function(){
   glMap.setStyle(s.type==='vector'?s.url:makeRasterStyle(s.tiles,s.attribution));
   // style.load event will re-add markers and apply theme
   this.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:12px;height:12px"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>'+s.name;
+});
+
+// Legend filter — tap category to show/hide
+var hiddenCats={};
+document.getElementById('map-legend').addEventListener('click',function(e){
+  var item=e.target.closest('.legend-item');
+  if(!item||!item.dataset.cat) return;
+  var cat=item.dataset.cat;
+  if(hiddenCats[cat]){delete hiddenCats[cat];item.classList.add('on');}
+  else{hiddenCats[cat]=true;item.classList.remove('on');}
+  for(var i=0;i<locMarkers.length;i++){
+    var mk=locMarkers[i];
+    if(hiddenCats[mk.__loc.cat]) mk.getElement().style.display='none';
+    else mk.getElement().style.display='flex';
+  }
+  updateMarkerLabels();
 });
 
 // Compat wrappers

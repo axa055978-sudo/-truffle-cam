@@ -33,14 +33,58 @@ jobs:
           cat > Sources/ViewController.swift << 'SWIFT'
           import UIKit
           import WebKit
+
+          class AppSchemeHandler: NSObject, WKURLSchemeHandler {
+            let baseURL: URL
+            init(baseURL: URL) { self.baseURL = baseURL }
+            func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
+              guard let url = task.request.url else {
+                task.didFailWithError(NSError(domain: "AppScheme", code: -1))
+                return
+              }
+              let path = url.path
+              let filePath = (path == "/" || path.isEmpty) ? "index.html" : String(path.dropFirst())
+              let fileURL = baseURL.appendingPathComponent(filePath)
+              guard let data = try? Data(contentsOf: fileURL) else {
+                task.didFailWithError(NSError(domain: "AppScheme", code: 404))
+                return
+              }
+              var mime = "application/octet-stream"
+              if filePath.hasSuffix(".html") { mime = "text/html" }
+              else if filePath.hasSuffix(".js") { mime = "application/javascript" }
+              else if filePath.hasSuffix(".css") { mime = "text/css" }
+              else if filePath.hasSuffix(".png") { mime = "image/png" }
+              else if filePath.hasSuffix(".jpg") || filePath.hasSuffix(".jpeg") { mime = "image/jpeg" }
+              else if filePath.hasSuffix(".svg") { mime = "image/svg+xml" }
+              else if filePath.hasSuffix(".json") { mime = "application/json" }
+              let headers: [String: String] = [
+                "Content-Type": mime + "; charset=utf-8",
+                "Content-Length": "\(data.count)",
+                "Access-Control-Allow-Origin": "*"
+              ]
+              if let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers) {
+                task.didReceive(response)
+                task.didReceive(data)
+                task.didFinish()
+              }
+            }
+            func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+          }
+
           class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
             var webView: WKWebView!
+            var schemeHandler: AppSchemeHandler?
             override func viewDidLoad() {
               super.viewDidLoad()
               view.backgroundColor = UIColor(red: 13/255, green: 11/255, blue: 9/255, alpha: 1)
               let config = WKWebViewConfiguration()
               config.allowsInlineMediaPlayback = true
               config.mediaTypesRequiringUserActionForPlayback = []
+              if let htmlURL = Bundle.main.url(forResource: "index", withExtension: "html") {
+                let baseDir = htmlURL.deletingLastPathComponent()
+                schemeHandler = AppSchemeHandler(baseURL: baseDir)
+                config.setURLSchemeHandler(schemeHandler, forURLScheme: "app")
+              }
               webView = WKWebView(frame: .zero, configuration: config)
               webView.translatesAutoresizingMaskIntoConstraints = false
               webView.navigationDelegate = self
@@ -56,9 +100,7 @@ jobs:
                 webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
                 webView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
               ])
-              if let htmlURL = Bundle.main.url(forResource: "index", withExtension: "html") {
-                webView.loadFileURL(htmlURL, allowingReadAccessTo: htmlURL.deletingLastPathComponent())
-              }
+              webView.load(URLRequest(url: URL(string: "app://localhost/index.html")!))
             }
             override var prefersStatusBarHidden: Bool { return true }
             override var preferredStatusBarStyle: UIStatusBarStyle { return .lightContent }
