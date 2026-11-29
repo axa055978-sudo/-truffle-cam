@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2A1F14"/>
+      <stop offset="100%" stop-color="#0D0B09"/>
+    </linearGradient>
+    <radialGradient id="tg" cx="0.42" cy="0.38" r="0.6">
+      <stop offset="0%" stop-color="#F0D080"/>
+      <stop offset="35%" stop-color="#D4A54A"/>
+      <stop offset="70%" stop-color="#B8892E"/>
+      <stop offset="100%" stop-color="#7A5518"/>
+    </radialGradient>
+    <radialGradient id="sh" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#000" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gl" cx="0.4" cy="0.3" r="0.35">
+      <stop offset="0%" stop-color="#FFF" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#FFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+
+  <!-- Subtle ground -->
+  <ellipse cx="512" cy="740" rx="380" ry="20" fill="#1A1510" opacity="0.8"/>
+
+  <!-- Shadow -->
+  <ellipse cx="530" cy="720" rx="220" ry="45" fill="url(#sh)"/>
+
+  <!-- Main truffle — BIG and bold -->
+  <path d="M512 230
+    C 620 225, 740 290, 780 400
+    C 820 510, 800 600, 740 660
+    C 690 710, 600 740, 512 740
+    C 420 740, 330 710, 280 660
+    C 220 600, 200 510, 240 400
+    C 280 290, 400 225, 512 230Z"
+    fill="url(#tg)" stroke="#6B4E1F" stroke-width="3"/>
+
+  <!-- Big surface cracks -->
+  <path d="M400 340 C 420 400, 390 480, 420 550 C 440 600, 460 640, 450 680"
+    fill="none" stroke="#7A5518" stroke-width="8" opacity="0.5" stroke-linecap="round"/>
+  <path d="M560 300 C 580 370, 610 430, 590 520 C 580 570, 560 620, 580 680"
+    fill="none" stroke="#7A5518" stroke-width="7" opacity="0.45" stroke-linecap="round"/>
+  <path d="M310 480 C 370 490, 450 475, 520 490 C 590 505, 660 495, 720 510"
+    fill="none" stroke="#7A5518" stroke-width="6" opacity="0.4" stroke-linecap="round"/>
+  <path d="M350 380 C 400 400, 460 390, 500 400"
+    fill="none" stroke="#7A5518" stroke-width="5" opacity="0.35" stroke-linecap="round"/>
+  <path d="M600 400 C 650 420, 700 440, 730 480"
+    fill="none" stroke="#7A5518" stroke-width="5" opacity="0.35" stroke-linecap="round"/>
+  <path d="M430 580 C 480 600, 540 590, 600 610"
+    fill="none" stroke="#7A5518" stroke-width="5" opacity="0.3" stroke-linecap="round"/>
+
+  <!-- Bumpy highlights -->
+  <ellipse cx="430" cy="370" rx="50" ry="35" fill="#E8C06A" opacity="0.25" transform="rotate(-15 430 370)"/>
+  <ellipse cx="590" cy="400" rx="40" ry="28" fill="#E8C06A" opacity="0.2" transform="rotate(10 590 400)"/>
+  <ellipse cx="480" cy="520" rx="35" ry="22" fill="#E8C06A" opacity="0.15"/>
+  <ellipse cx="380" cy="580" rx="30" ry="18" fill="#E8C06A" opacity="0.12"/>
+  <ellipse cx="650" cy="540" rx="32" ry="20" fill="#E8C06A" opacity="0.12" transform="rotate(20 650 540)"/>
+
+  <!-- Top shine -->
+  <ellipse cx="460" cy="310" rx="100" ry="50" fill="url(#gl)"/>
+
+  <!-- Soil particles -->
+  <circle cx="340" cy="720" r="8" fill="#6B4E1F" opacity="0.5"/>
+  <circle cx="400" cy="735" r="6" fill="#6B4E1F" opacity="0.4"/>
+  <circle cx="640" cy="725" r="7" fill="#6B4E1F" opacity="0.45"/>
+  <circle cx="700" cy="738" r="5" fill="#6B4E1F" opacity="0.35"/>
+  <circle cx="460" cy="742" r="4" fill="#6B4E1F" opacity="0.3"/>
+  <circle cx="580" cy="740" r="5" fill="#6B4E1F" opacity="0.35"/>
+
+  <!-- Small roots at bottom -->
+  <path d="M460 730 C 450 760, 430 790, 420 830" fill="none" stroke="#7A5518" stroke-width="4" opacity="0.3" stroke-linecap="round"/>
+  <path d="M560 735 C 570 770, 580 800, 600 840" fill="none" stroke="#7A5518" stroke-width="3.5" opacity="0.25" stroke-linecap="round"/>
+  <path d="M510 740 C 510 775, 505 810, 500 850" fill="none" stroke="#7A5518" stroke-width="3" opacity="0.2" stroke-linecap="round"/>
+</svg>
