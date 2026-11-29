@@ -142,7 +142,6 @@ jobs:
                 - Sources
               resources:
                 - path: Resources/Assets.xcassets
-                  type: folder
               info:
                 path: Resources/Info.plist
               settings:
@@ -166,12 +165,20 @@ jobs:
             ONLY_ACTIVE_ARCH=NO \
             -derivedDataPath build
 
-      - name: Inject HTML into app bundle
+      - name: Inject HTML and verify assets
         run: |
           APP=$(find build -name "*.app" -type d | head -1)
           echo "Found app at: $APP"
           cp index.html "$APP/index.html"
           echo "HTML injected"
+          echo "=== App bundle contents ==="
+          ls -la "$APP/"
+          if [ -f "$APP/Assets.car" ]; then
+            echo "✅ Assets.car found - app icon compiled"
+          else
+            echo "⚠️ Assets.car NOT found - checking for icon files..."
+            find "$APP" -name "AppIcon*" -o -name "Assets*" | head -20
+          fi
 
       - name: Package IPA
         run: |
