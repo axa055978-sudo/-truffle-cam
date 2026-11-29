@@ -84,8 +84,9 @@ jobs:
             <string>APPL</string>
             <key>CFBundleExecutable</key>
             <string>TruffleDetector</string>
-            <key>UILaunchStoryboardName</key>
-            <string></string>
+            <key>UILaunchScreen</key>
+            <dict>
+            </dict>
             <key>UIRequiredDeviceCapabilities</key>
             <array><string>arm64</string></array>
             <key>UISupportedInterfaceOrientations</key>
