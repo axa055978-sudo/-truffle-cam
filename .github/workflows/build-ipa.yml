@@ -141,8 +141,7 @@ jobs:
               platform: iOS
               sources:
                 - Sources
-              resources:
-                - path: Resources/Assets.xcassets
+                - Resources/Assets.xcassets
               info:
                 path: Resources/Info.plist
               settings:
