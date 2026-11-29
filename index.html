@@ -187,7 +187,7 @@ nav button .ni svg{width:100%;height:100%}
 .maplibregl-ctrl-group button{color:var(--gold)!important;width:28px!important;height:28px!important}
 .maplibregl-ctrl-group button+button{border-top:1px solid var(--dim3)!important}
 .maplibregl-ctrl-group button span{color:var(--gold)!important}
-.maplibregl-ctrl-attrib{display:none!important}
+.maplibregl-ctrl-attrib{display:block!important;max-width:72%;font-size:9px!important;line-height:1.3!important;background:rgba(22,19,16,.78)!important;color:#eee!important;border-radius:6px 0 0 0!important;padding:3px 6px!important}.maplibregl-ctrl-attrib a{color:#f0d39a!important}
 .user-dot{width:14px;height:14px;background:#5B9BD5;border:2px solid #fff;border-radius:50%;box-shadow:0 0 8px rgba(91,155,213,.6);animation:locPulse 2s infinite}
 @keyframes locPulse{0%{box-shadow:0 0 0 0 rgba(91,155,213,.6)}70%{box-shadow:0 0 0 12px rgba(91,155,213,0)}100%{box-shadow:0 0 0 0 rgba(91,155,213,0)}}
 .popup-nav-btn{display:block;margin-top:8px;padding:8px 10px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#000;border:none;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;width:100%;text-align:center;letter-spacing:.3px}
@@ -308,7 +308,7 @@ nav button .ni svg{width:100%;height:100%}
         <input id="coord-input" type="text" inputmode="text" placeholder="26.38 , 44.41  أو  26°23'N 44°24'E" dir="ltr">
         <button id="coord-go">ابحث</button>
       </div>
-      <button class="map-layer-btn" id="map-layer-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>صحراوية</button>
+      <button class="map-layer-btn" id="map-layer-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>قمر صناعي</button>
       <button class="map-track-btn" id="map-track-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:14px;height:14px"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>تسجيل</button>
       <div class="map-compass" id="map-compass">
         <div class="mc-ring" id="mc-ring">
@@ -1114,15 +1114,16 @@ var userMarkerGL=null;
 var locMarkers=[];
 var currentStyleIdx=0;
 
+// Satellite imagery is the default: real terrain texture, not a recolored street map.
 var STYLES=[
-  {name:'صحراوية',type:'vector',url:'https://tiles.openfreemap.org/styles/liberty',desert:true},
-  {name:'تضاريس',type:'raster',tiles:['https://tile.opentopomap.org/{z}/{x}/{y}.png']},
-  {name:'قمر صناعي',type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}']},
-  {name:'عادية',type:'vector',url:'https://tiles.openfreemap.org/styles/liberty',desert:false}
+  {name:'قمر صناعي',type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],attribution:'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'},
+  {name:'تضاريس وأودية',type:'raster',tiles:['https://tile.opentopomap.org/{z}/{x}/{y}.png'],attribution:'Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)'},
+  {name:'خريطة برية',type:'vector',url:'https://tiles.openfreemap.org/styles/liberty',desert:true},
+  {name:'خريطة عادية',type:'vector',url:'https://tiles.openfreemap.org/styles/liberty',desert:false}
 ];
 
-function makeRasterStyle(tiles){
-  return{version:8,sources:{raster:{type:'raster',tiles:tiles,tileSize:256,maxzoom:18}},layers:[{id:'raster-layer',type:'raster',source:'raster'}]};
+function makeRasterStyle(tiles,attribution){
+  return{version:8,sources:{raster:{type:'raster',tiles:tiles,tileSize:256,maxzoom:19,attribution:attribution||''}},layers:[{id:'raster-layer',type:'raster',source:'raster'}]};
 }
 
 function initMap(){
@@ -1131,13 +1132,13 @@ function initMap(){
     var s=STYLES[0];
     glMap=new maplibregl.Map({
       container:'map-container',
-      style:s.type==='vector'?s.url:makeRasterStyle(s.tiles),
+      style:s.type==='vector'?s.url:makeRasterStyle(s.tiles,s.attribution),
       center:[44.5,26],
       zoom:6,
       maxBounds:[[32,14],[58,34]],
       minZoom:5,
       maxZoom:17,
-      attributionControl:false
+      attributionControl:true
     });
     glMap.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-left');
 
@@ -1285,7 +1286,7 @@ document.getElementById('map-layer-btn').addEventListener('click',function(){
   if(!glMap) return;
   currentStyleIdx=(currentStyleIdx+1)%STYLES.length;
   var s=STYLES[currentStyleIdx];
-  glMap.setStyle(s.type==='vector'?s.url:makeRasterStyle(s.tiles));
+  glMap.setStyle(s.type==='vector'?s.url:makeRasterStyle(s.tiles,s.attribution));
   // style.load event will re-add markers and apply theme
   this.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:12px;height:12px"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>'+s.name;
 });
