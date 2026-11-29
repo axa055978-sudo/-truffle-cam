@@ -150,7 +150,7 @@ nav button .ni svg{width:100%;height:100%}
 .coord-search input::placeholder{color:var(--dim2);font-size:13px;font-family:-apple-system,sans-serif;letter-spacing:0}
 .coord-search input:focus{border-color:var(--gold);box-shadow:0 0 12px rgba(212,165,74,.3)}
 .coord-search button{padding:8px 16px;border-radius:12px;border:none;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#000;font-weight:800;font-size:14px;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(212,165,74,.3)}
-.map-layer-btn{position:absolute;top:60px;left:8px;background:rgba(22,19,16,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1.5px solid var(--dim3);color:var(--dim);padding:7px 12px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;z-index:1000;display:flex;align-items:center;gap:5px}
+.map-layer-btn{position:absolute;top:120px;left:8px;background:rgba(22,19,16,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1.5px solid var(--dim3);color:var(--dim);padding:7px 12px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;z-index:1000;display:flex;align-items:center;gap:5px}
 .map-layer-btn svg{width:14px;height:14px}
 .map-legend{position:absolute;bottom:8px;left:8px;display:flex;gap:8px;z-index:1000;flex-wrap:wrap}
 .legend-item{display:flex;align-items:center;gap:3px;font-size:8px;color:var(--dim);font-weight:600}
@@ -169,7 +169,7 @@ nav button .ni svg{width:100%;height:100%}
 .mc-dot{width:5px;height:5px;border-radius:50%;background:#fff;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1}
 .mc-deg{position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:800;color:var(--text);white-space:nowrap;text-shadow:0 1px 4px rgba(0,0,0,.8)}
 /* Track recording btn */
-.map-track-btn{position:absolute;top:100px;left:8px;background:rgba(22,19,16,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1.5px solid var(--dim3);color:var(--dim);padding:7px 12px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;z-index:1000;display:flex;align-items:center;gap:5px}
+.map-track-btn{position:absolute;top:160px;left:8px;background:rgba(22,19,16,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1.5px solid var(--dim3);color:var(--dim);padding:7px 12px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;z-index:1000;display:flex;align-items:center;gap:5px}
 .map-track-btn.recording{border-color:var(--red);color:var(--red);animation:recBlink 1.2s infinite}
 @keyframes recBlink{0%,100%{opacity:1}50%{opacity:.5}}
 /* Info bar */
@@ -194,7 +194,7 @@ nav button .ni svg{width:100%;height:100%}
 .popup-terrain{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:6px;font-size:9px;font-weight:700;border:1px solid var(--dim3)}
 .loc-marker{display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;direction:rtl}
 .loc-dot{border-radius:50%;border:2.5px solid rgba(255,255,255,.95);flex-shrink:0;box-shadow:0 1px 4px rgba(0,0,0,.5)}
-.loc-name{font-size:14px;font-weight:900;letter-spacing:-.3px;text-shadow:-1px -1px 0 rgba(255,255,255,.95),1px -1px 0 rgba(255,255,255,.95),-1px 1px 0 rgba(255,255,255,.95),1px 1px 0 rgba(255,255,255,.95),0 0 8px rgba(255,255,255,.7),0 0 14px rgba(255,255,255,.4);direction:rtl;pointer-events:none}
+.loc-name{font-size:14px;font-weight:900;letter-spacing:-.2px;direction:rtl;pointer-events:none;paint-order:stroke fill;-webkit-text-stroke:3px rgba(255,255,255,.92);text-shadow:0 1px 3px rgba(0,0,0,.4),0 0 8px rgba(255,255,255,.6)}
 
 /* ===== TIPS TAB ===== */
 #t-tips{padding:14px 16px}
@@ -308,7 +308,7 @@ nav button .ni svg{width:100%;height:100%}
         <input id="coord-input" type="text" inputmode="text" placeholder="26.38 , 44.41  أو  26°23'N 44°24'E" dir="ltr">
         <button id="coord-go">ابحث</button>
       </div>
-      <button class="map-layer-btn" id="map-layer-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>خريطة الصحراء</button>
+      <button class="map-layer-btn" id="map-layer-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>قمر صناعي</button>
       <button class="map-track-btn" id="map-track-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:14px;height:14px"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>تسجيل</button>
       <div class="map-compass" id="map-compass">
         <div class="mc-ring" id="mc-ring">
@@ -431,16 +431,22 @@ if(navigator.geolocation){
 }
 
 // ========== COMPASS ==========
+var compassGranted=false;
 function initCompass(){
   if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
-    document.addEventListener('touchstart',function reqPerm(){
-      DeviceOrientationEvent.requestPermission().then(function(state){
-        if(state==='granted') window.addEventListener('deviceorientation',handleOrientation);
-      }).catch(function(){});
-      document.removeEventListener('touchstart',reqPerm);
-    },{once:true});
+    // iOS: needs user gesture — request on first touch AND on compass click
+    requestCompassPermission();
   }else{
     window.addEventListener('deviceorientation',handleOrientation);
+    compassGranted=true;
+  }
+}
+function requestCompassPermission(){
+  if(compassGranted) return;
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+    DeviceOrientationEvent.requestPermission().then(function(state){
+      if(state==='granted'){compassGranted=true;window.addEventListener('deviceorientation',handleOrientation);}
+    }).catch(function(){});
   }
 }
 function handleOrientation(e){
@@ -1117,9 +1123,9 @@ var currentStyleIdx=0;
 
 // Desert-first basemaps: topographic detail is the default, imagery remains available.
 var STYLES=[
-  {name:'خريطة الصحراء',type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],attribution:'Tiles © Esri — Sources: Esri, HERE, Garmin, USGS, NGA, EPA, USDA, NPS'},
-  {name:'تضاريس وأودية',type:'raster',tiles:['https://tile.opentopomap.org/{z}/{x}/{y}.png'],attribution:'Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)'},
-  {name:'قمر صناعي',type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],attribution:'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'}
+  {name:'قمر صناعي',type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],attribution:'Tiles © Esri — Esri, Maxar, Earthstar Geographics'},
+  {name:'تضاريس',type:'raster',tiles:['https://tile.opentopomap.org/{z}/{x}/{y}.png'],attribution:'© OpenStreetMap, SRTM | © OpenTopoMap'},
+  {name:'خريطة عادية',type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],attribution:'Tiles © Esri'}
 ];
 
 function makeRasterStyle(tiles,attribution){
@@ -1351,8 +1357,9 @@ function updateFloatingCompass(){
   }
 }
 
-// Compass click = center on user
+// Compass click = request permission + center on user
 document.getElementById('map-compass').addEventListener('click',function(){
+  if(!compassGranted) requestCompassPermission();
   if(glMap&&gLat!==null) glMap.flyTo({center:[gLng,gLat],zoom:14,duration:1000});
 });
 
