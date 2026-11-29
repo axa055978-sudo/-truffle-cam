@@ -116,29 +116,34 @@ nav button .ni svg{width:100%;height:100%}
 /* ===== MAP TAB ===== */
 #t-map{padding:0;display:flex;flex-direction:column;height:100%}
 
-/* Compass & nav panel */
-#nav-panel{background:linear-gradient(180deg,var(--card),var(--card2));border-bottom:1px solid var(--dim3);padding:14px;flex-shrink:0;display:none;position:relative}
-#nav-panel.active{display:block}
-.nav-target{display:flex;align-items:center;gap:12px}
-.compass-wrap{width:70px;height:70px;position:relative;flex-shrink:0}
-.compass-ring{width:70px;height:70px;border-radius:50%;border:2px solid var(--dim3);position:relative;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,var(--card2),var(--card))}
-.compass-dirs{position:absolute;inset:0;font-size:9px;font-weight:800;color:var(--dim)}
-.compass-dirs span{position:absolute}
-.compass-dirs .cd-n{top:4px;left:50%;transform:translateX(-50%);color:var(--red)}
-.compass-dirs .cd-s{bottom:4px;left:50%;transform:translateX(-50%)}
-.compass-dirs .cd-e{right:5px;top:50%;transform:translateY(-50%)}
-.compass-dirs .cd-w{left:5px;top:50%;transform:translateY(-50%)}
-.compass-arrow{width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:28px solid var(--gold);position:absolute;top:50%;left:50%;transform-origin:center center;transform:translate(-50%,-85%);transition:transform .3s ease-out;filter:drop-shadow(0 0 4px rgba(212,165,74,.5))}
-.compass-arrow::after{content:'';width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:20px solid var(--dim3);position:absolute;top:28px;left:-6px}
-.compass-dot{width:6px;height:6px;border-radius:50%;background:var(--gold);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1}
-.nav-info{flex:1}
-.nav-dest{font-size:14px;font-weight:800;color:var(--text);margin-bottom:4px}
-.nav-region{font-size:11px;color:var(--dim);margin-bottom:8px}
-.nav-stats{display:flex;gap:16px}
-.nav-stat{text-align:center}
+/* Nav HUD — Google Maps style bottom panel */
+#nav-panel{position:fixed;bottom:0;left:0;right:0;z-index:2000;transform:translateY(100%);transition:transform .35s cubic-bezier(.4,0,.2,1);direction:rtl;pointer-events:none}
+#nav-panel.active{transform:translateY(0)}
+#nav-panel *{pointer-events:auto}
+.nav-hud{background:linear-gradient(180deg,rgba(13,11,9,.97),rgba(13,11,9,.99));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding:14px 16px calc(var(--safe-bot) + 14px);border-top:1px solid var(--dim3)}
+.nav-top-row{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.nav-speed-circle{width:62px;height:62px;border-radius:50%;background:var(--card2);border:2.5px solid var(--gold);display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0}
+.nav-speed-val{font-size:24px;font-weight:900;color:var(--text);line-height:1;font-variant-numeric:tabular-nums}
+.nav-speed-unit{font-size:7px;color:var(--dim);font-weight:700;letter-spacing:.5px;margin-top:1px}
+.nav-dest-info{flex:1;min-width:0}
+.nav-dest{font-size:15px;font-weight:800;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav-region{font-size:11px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav-close{background:var(--red);border:none;color:#fff;width:34px;height:34px;border-radius:50%;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.nav-stats-row{display:flex;gap:0;background:var(--card);border-radius:12px;overflow:hidden}
+.nav-stat{flex:1;text-align:center;padding:8px 4px;position:relative}
+.nav-stat+.nav-stat::before{content:'';position:absolute;left:0;top:20%;height:60%;width:1px;background:var(--dim3)}
 .nav-stat-val{font-size:18px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
-.nav-stat-label{font-size:8px;color:var(--dim);font-weight:600;text-transform:uppercase;letter-spacing:.3px;margin-top:1px}
-.nav-close{position:absolute;top:10px;left:10px;background:var(--dim3);border:none;color:var(--dim);width:28px;height:28px;border-radius:50%;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.nav-stat-label{font-size:8px;color:var(--dim);font-weight:600;letter-spacing:.3px;margin-top:2px}
+/* Navigation mode — hide clutter, full map */
+#map-view.nav-mode .coord-search,
+#map-view.nav-mode .map-layer-btn,
+#map-view.nav-mode .map-track-btn,
+#map-view.nav-mode .map-info-bar,
+#map-view.nav-mode .map-legend{display:none!important}
+#map-view.nav-mode .map-compass{top:16px}
+/* Nav direction arrow marker */
+.user-nav-arrow{width:20px;height:28px;position:relative;filter:drop-shadow(0 0 8px rgba(91,155,213,.7))}
+.user-nav-arrow svg{width:100%;height:100%}
 
 /* Map View */
 #map-view{position:relative;width:100%;flex:1;background:var(--card);overflow:hidden;display:none}
@@ -191,7 +196,7 @@ nav button .ni svg{width:100%;height:100%}
 .user-dot{width:14px;height:14px;background:#5B9BD5;border:2px solid #fff;border-radius:50%;box-shadow:0 0 8px rgba(91,155,213,.6);animation:locPulse 2s infinite}
 @keyframes locPulse{0%{box-shadow:0 0 0 0 rgba(91,155,213,.6)}70%{box-shadow:0 0 0 12px rgba(91,155,213,0)}100%{box-shadow:0 0 0 0 rgba(91,155,213,0)}}
 .popup-nav-btn{display:block;margin-top:8px;padding:10px 10px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#000;border:none;border-radius:8px;font-size:13px;font-weight:800;cursor:pointer;width:100%;text-align:center;letter-spacing:.3px}
-.map-recenter-btn{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);background:var(--gold);color:#000;border:none;border-radius:20px;padding:8px 18px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.4);display:none;z-index:9;white-space:nowrap;font-family:-apple-system,sans-serif}
+.map-recenter-btn{position:absolute;bottom:140px;left:50%;transform:translateX(-50%);background:var(--gold);color:#000;border:none;border-radius:20px;padding:10px 20px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 2px 16px rgba(0,0,0,.5);display:none;z-index:9;white-space:nowrap;font-family:-apple-system,sans-serif}
 .popup-terrain{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:6px;font-size:9px;font-weight:700;border:1px solid var(--dim3)}
 .loc-marker{display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;direction:rtl}
 .loc-dot{border-radius:50%;border:2.5px solid rgba(255,255,255,.95);flex-shrink:0;box-shadow:0 1px 4px rgba(0,0,0,.5)}
@@ -278,28 +283,22 @@ nav button .ni svg{width:100%;height:100%}
   <!-- ===== MAP ===== -->
   <section id="t-map" class="tab-sec">
     <div id="nav-panel">
-      <button class="nav-close" id="nav-close">✕</button>
-      <div class="nav-target">
-        <div class="compass-wrap">
-          <div class="compass-ring">
-            <div class="compass-dirs">
-              <span class="cd-n">ش</span>
-              <span class="cd-s">ج</span>
-              <span class="cd-e">شر</span>
-              <span class="cd-w">غ</span>
-            </div>
-            <div class="compass-arrow" id="compass-arrow"></div>
-            <div class="compass-dot"></div>
+      <div class="nav-hud">
+        <div class="nav-top-row">
+          <div class="nav-speed-circle">
+            <div class="nav-speed-val" id="nav-speed">0</div>
+            <div class="nav-speed-unit">كم/س</div>
           </div>
+          <div class="nav-dest-info">
+            <div class="nav-dest" id="nav-dest">—</div>
+            <div class="nav-region" id="nav-region">—</div>
+          </div>
+          <button class="nav-close" id="nav-close">✕</button>
         </div>
-        <div class="nav-info">
-          <div class="nav-dest" id="nav-dest">—</div>
-          <div class="nav-region" id="nav-region">—</div>
-          <div class="nav-stats">
-            <div class="nav-stat"><div class="nav-stat-val" id="nav-dist">—</div><div class="nav-stat-label">مسافة</div></div>
-            <div class="nav-stat"><div class="nav-stat-val" id="nav-bearing">—</div><div class="nav-stat-label">اتجاه</div></div>
-            <div class="nav-stat"><div class="nav-stat-val" id="nav-eta">—</div><div class="nav-stat-label">الوصول</div></div>
-          </div>
+        <div class="nav-stats-row">
+          <div class="nav-stat"><div class="nav-stat-val" id="nav-dist">—</div><div class="nav-stat-label">مسافة</div></div>
+          <div class="nav-stat"><div class="nav-stat-val" id="nav-bearing">—</div><div class="nav-stat-label">اتجاه</div></div>
+          <div class="nav-stat"><div class="nav-stat-val" id="nav-eta">—</div><div class="nav-stat-label">الوصول</div></div>
         </div>
       </div>
     </div>
@@ -426,9 +425,19 @@ if(navigator.geolocation){
     updateMapSVG();
     updateInfoBar();
     addTrackPoint();
-    // Follow mode: keep user centered during navigation
+    // Follow mode: Google Maps style — center, rotate, update line
     if(navFollowMode&&navTarget&&glMap){
-      glMap.panTo([gLng,gLat],{duration:600});
+      var navBrng=bearing(gLat,gLng,navTarget.lat,navTarget.lng);
+      var mapBearing=deviceHeading!==null?deviceHeading:navBrng;
+      glMap.easeTo({
+        center:[gLng,gLat],
+        bearing:mapBearing,
+        pitch:50,
+        duration:600
+      });
+      addNavLine();
+      updateNavMarker();
+    }else if(navTarget&&glMap){
       addNavLine();
     }
   },function(){
@@ -461,6 +470,11 @@ function handleOrientation(e){
   else if(e.alpha!==null) deviceHeading=(360-e.alpha)%360;
   updateNavPanel();
   updateFloatingCompass();
+  // Rotate map with compass during navigation
+  if(navFollowMode&&navTarget&&glMap&&deviceHeading!==null){
+    glMap.easeTo({bearing:deviceHeading,duration:300});
+    updateNavMarker();
+  }
 }
 initCompass();
 
@@ -1069,10 +1083,7 @@ function doCoordSearch(){
 
 // Nav close
 document.getElementById('nav-close').addEventListener('click',function(){
-  navTarget=null;navFollowMode=false;
-  document.getElementById('nav-panel').classList.remove('active');
-  showRecenterBtn(false);
-  refreshMapData();
+  exitNavMode();
 });
 
 // Re-center button
@@ -1084,8 +1095,11 @@ document.getElementById('map-recenter-btn').addEventListener('click',function(){
   navFollowMode=true;
   showRecenterBtn(false);
   if(glMap&&gLat!==null){
-    glMap.flyTo({center:[gLng,gLat],zoom:Math.max(glMap.getZoom(),12),duration:800});
+    var mapBearing=deviceHeading||0;
+    if(navTarget) mapBearing=deviceHeading!==null?deviceHeading:bearing(gLat,gLng,navTarget.lat,navTarget.lng);
+    glMap.flyTo({center:[gLng,gLat],zoom:14,pitch:50,bearing:mapBearing,duration:800});
     addNavLine();
+    updateNavMarker();
   }
 });
 
@@ -1120,27 +1134,71 @@ function updateNavPanel(){
   document.getElementById('nav-region').textContent=navTarget.region+' — '+navTarget.desc;
   document.getElementById('nav-dist').textContent=formatDist(dist);
   document.getElementById('nav-bearing').textContent=bearingLabel(brng)+' '+Math.round(brng)+'°';
-  var speed=(gSpeed&&gSpeed>0.5)?(gSpeed*3.6):5;
-  var hours=dist/speed;
+  var speedKmh=(gSpeed&&gSpeed>0.5)?(gSpeed*3.6):0;
+  var driveSpeed=speedKmh>1?speedKmh:5;
+  var hours=dist/driveSpeed;
   document.getElementById('nav-eta').textContent=hours<1?Math.round(hours*60)+' د':hours.toFixed(1)+' س';
-  var arrowDeg=brng;
-  if(deviceHeading!==null) arrowDeg=brng-deviceHeading;
-  document.getElementById('compass-arrow').style.transform='translate(-50%,-85%) rotate('+arrowDeg+'deg)';
+  // Speed display
+  var spdEl=document.getElementById('nav-speed');
+  if(spdEl) spdEl.textContent=Math.round(speedKmh);
 }
 
 var navFollowMode=false;
 function startNav(loc){
-  navTarget=loc;document.getElementById('nav-panel').classList.add('active');
+  navTarget=loc;
+  document.getElementById('nav-panel').classList.add('active');
+  document.getElementById('map-view').classList.add('nav-mode');
   navFollowMode=true;
   updateNavPanel();refreshMapData();
-  // Fly map to show both user and destination
+  // Enter 3D navigation mode — tilt + zoom + center on user
   if(glMap&&gLat!==null){
-    var bounds=new maplibregl.LngLatBounds();
-    bounds.extend([gLng,gLat]);
-    bounds.extend([loc.lng,loc.lat]);
-    glMap.fitBounds(bounds,{padding:{top:80,bottom:40,left:40,right:40},maxZoom:12,duration:1200});
+    var brng=bearing(gLat,gLng,loc.lat,loc.lng);
+    glMap.flyTo({
+      center:[gLng,gLat],
+      zoom:14,
+      pitch:50,
+      bearing:brng,
+      duration:1500,
+      essential:true
+    });
+    // Switch to nav arrow marker
+    updateNavMarker();
   }else if(glMap){
-    glMap.flyTo({center:[loc.lng,loc.lat],zoom:10,duration:1000});
+    glMap.flyTo({center:[loc.lng,loc.lat],zoom:12,pitch:50,duration:1000});
+  }
+}
+function exitNavMode(){
+  navTarget=null;navFollowMode=false;
+  document.getElementById('nav-panel').classList.remove('active');
+  document.getElementById('map-view').classList.remove('nav-mode');
+  showRecenterBtn(false);
+  // Reset map to normal 2D view
+  if(glMap){
+    glMap.flyTo({pitch:0,bearing:0,duration:800});
+  }
+  // Restore normal user marker
+  if(userMarkerGL){
+    var el=userMarkerGL.getElement();
+    el.innerHTML='<div class="user-dot"></div>';
+    el.style.transform='';
+  }
+  refreshMapData();
+}
+function updateNavMarker(){
+  if(!glMap||gLat===null) return;
+  var heading=deviceHeading||0;
+  if(!userMarkerGL){
+    var el=document.createElement('div');
+    el.innerHTML='<div class="user-nav-arrow"><svg viewBox="0 0 20 28" fill="none"><path d="M10 0L20 24L10 18L0 24Z" fill="#5B9BD5" stroke="#fff" stroke-width="1.5"/></svg></div>';
+    el.style.transform='rotate('+heading+'deg)';
+    userMarkerGL=new maplibregl.Marker({element:el,rotationAlignment:'map'}).setLngLat([gLng,gLat]).addTo(glMap);
+  }else{
+    var el=userMarkerGL.getElement();
+    if(!el.querySelector('.user-nav-arrow')){
+      el.innerHTML='<div class="user-nav-arrow"><svg viewBox="0 0 20 28" fill="none"><path d="M10 0L20 24L10 18L0 24Z" fill="#5B9BD5" stroke="#fff" stroke-width="1.5"/></svg></div>';
+    }
+    el.style.transform='rotate('+heading+'deg)';
+    userMarkerGL.setLngLat([gLng,gLat]);
   }
 }
 window.startNavFromMap=function(name){
@@ -1347,6 +1405,7 @@ function addNavLine(){
   if(!glMap) return;
   // remove old source/layer
   try{if(glMap.getLayer('nav-line-glow')) glMap.removeLayer('nav-line-glow');}catch(e){}
+  try{if(glMap.getLayer('nav-line-border')) glMap.removeLayer('nav-line-border');}catch(e){}
   try{if(glMap.getLayer('nav-line-layer')) glMap.removeLayer('nav-line-layer');}catch(e){}
   try{if(glMap.getSource('nav-line')) glMap.removeSource('nav-line');}catch(e){}
   if(!navTarget||gLat===null) return;
@@ -1354,15 +1413,21 @@ function addNavLine(){
     type:'geojson',
     data:{type:'Feature',geometry:{type:'LineString',coordinates:[[gLng,gLat],[navTarget.lng,navTarget.lat]]}}
   });
-  // Glow layer behind
+  var navColor=catColors[navTarget.cat]||'#D4A54A';
+  // Outer glow
   glMap.addLayer({
     id:'nav-line-glow',type:'line',source:'nav-line',
-    paint:{'line-color':catColors[navTarget.cat]||'#D4A54A','line-width':8,'line-opacity':0.15,'line-blur':6}
+    paint:{'line-color':navColor,'line-width':14,'line-opacity':0.12,'line-blur':8}
   });
-  // Main dashed line
+  // Border line (darker)
+  glMap.addLayer({
+    id:'nav-line-border',type:'line',source:'nav-line',
+    paint:{'line-color':'#000','line-width':7,'line-opacity':0.3}
+  });
+  // Main solid line — Google Maps style
   glMap.addLayer({
     id:'nav-line-layer',type:'line',source:'nav-line',
-    paint:{'line-color':catColors[navTarget.cat]||'#D4A54A','line-width':3,'line-dasharray':[5,3],'line-opacity':0.85}
+    paint:{'line-color':navColor,'line-width':5,'line-opacity':0.95}
   });
 }
 
