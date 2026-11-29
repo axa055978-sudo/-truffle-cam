@@ -191,6 +191,7 @@ nav button .ni svg{width:100%;height:100%}
 .user-dot{width:14px;height:14px;background:#5B9BD5;border:2px solid #fff;border-radius:50%;box-shadow:0 0 8px rgba(91,155,213,.6);animation:locPulse 2s infinite}
 @keyframes locPulse{0%{box-shadow:0 0 0 0 rgba(91,155,213,.6)}70%{box-shadow:0 0 0 12px rgba(91,155,213,0)}100%{box-shadow:0 0 0 0 rgba(91,155,213,0)}}
 .popup-nav-btn{display:block;margin-top:8px;padding:10px 10px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#000;border:none;border-radius:8px;font-size:13px;font-weight:800;cursor:pointer;width:100%;text-align:center;letter-spacing:.3px}
+.popup-gmaps-btn{display:block;margin-top:6px;padding:9px 10px;background:linear-gradient(135deg,#4285F4,#3367D6);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;width:100%;text-align:center;letter-spacing:.3px;text-decoration:none}
 .popup-terrain{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:6px;font-size:9px;font-weight:700;border:1px solid var(--dim3)}
 .loc-marker{display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;direction:rtl}
 .loc-dot{border-radius:50%;border:2.5px solid rgba(255,255,255,.95);flex-shrink:0;box-shadow:0 1px 4px rgba(0,0,0,.5)}
@@ -894,7 +895,7 @@ var LOCS=[
   // ===== فياض وروضات (16) =====
   {name:'روضة خريم',region:'الرياض',lat:25.40,lng:47.30,cat:'faydah',desc:'محمية ملكية مشهورة بالفقع'},
   {name:'روضة نورة',region:'الرياض',lat:24.85,lng:46.72,cat:'faydah',desc:'شمال الرياض'},
-  {name:'روضة التنهاة',region:'الرياض',lat:25.50,lng:46.00,cat:'faydah',desc:'روضة واسعة'},
+  {name:'روضة التنهاة',region:'حائل',lat:27.03,lng:40.23,cat:'faydah',desc:'روضة واسعة — محمية طبيعية'},
   {name:'فيضة المسيعيد',region:'القصيم',lat:26.50,lng:44.00,cat:'faydah',desc:'فيضة القصيم'},
   {name:'فيضة البيضاء',region:'حائل',lat:27.00,lng:43.50,cat:'faydah',desc:'فيضة حائل'},
   {name:'روضة الخفس',region:'الرياض',lat:25.00,lng:47.00,cat:'faydah',desc:'شرق الرياض'},
@@ -1287,7 +1288,7 @@ function addLocationMarkers(){
         }
         new maplibregl.Popup({offset:15,closeButton:true,maxWidth:'220px'})
           .setLngLat([loc.lng,loc.lat])
-          .setHTML('<div style="direction:rtl;font-family:-apple-system,sans-serif;min-width:130px"><b style="color:'+col+';font-size:15px">'+loc.name+'</b><br><span style="font-size:11px;color:#888">'+loc.region+'</span><br><span style="font-size:10px;color:#aaa">'+loc.desc+'</span>'+terrainHTML+distHTML+'<button class="popup-nav-btn" onclick="startNavFromMap(\''+loc.name.replace(/'/g,"\\'")+'\')">ابدأ الملاحة</button></div>')
+          .setHTML('<div style="direction:rtl;font-family:-apple-system,sans-serif;min-width:130px"><b style="color:'+col+';font-size:15px">'+loc.name+'</b><br><span style="font-size:11px;color:#888">'+loc.region+'</span><br><span style="font-size:10px;color:#aaa">'+loc.desc+'</span>'+terrainHTML+distHTML+'<button class="popup-nav-btn" onclick="startNavFromMap(\''+loc.name.replace(/'/g,"\\'")+'\')">ابدأ الملاحة</button><a class="popup-gmaps-btn" href="https://www.google.com/maps/dir/?api=1&destination='+loc.lat+','+loc.lng+'&travelmode=driving" target="_blank">🧭 فتح في خرائط قوقل</a></div>')
           .addTo(glMap);
       });
     })(loc,col,el);
