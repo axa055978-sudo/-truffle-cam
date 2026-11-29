@@ -192,9 +192,9 @@ nav button .ni svg{width:100%;height:100%}
 @keyframes locPulse{0%{box-shadow:0 0 0 0 rgba(91,155,213,.6)}70%{box-shadow:0 0 0 12px rgba(91,155,213,0)}100%{box-shadow:0 0 0 0 rgba(91,155,213,0)}}
 .popup-nav-btn{display:block;margin-top:8px;padding:8px 10px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#000;border:none;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;width:100%;text-align:center;letter-spacing:.3px}
 .popup-terrain{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:6px;font-size:9px;font-weight:700;border:1px solid var(--dim3)}
-.loc-marker{display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
+.loc-marker{display:flex;align-items:center;gap:3px;cursor:pointer;white-space:nowrap;direction:rtl}
 .loc-dot{border-radius:50%;border:2px solid rgba(255,255,255,.8);flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,.4)}
-.loc-name{font-size:11px;font-weight:800;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.9),0 0 8px rgba(0,0,0,.7);direction:rtl;pointer-events:none}
+.loc-name{font-size:10px;font-weight:800;color:#332719;text-shadow:0 1px 0 rgba(255,255,255,.9),0 0 3px rgba(255,255,255,.8);direction:rtl;pointer-events:none}
 
 /* ===== TIPS TAB ===== */
 #t-tips{padding:14px 16px}
@@ -308,7 +308,7 @@ nav button .ni svg{width:100%;height:100%}
         <input id="coord-input" type="text" inputmode="text" placeholder="26.38 , 44.41  أو  26°23'N 44°24'E" dir="ltr">
         <button id="coord-go">ابحث</button>
       </div>
-      <button class="map-layer-btn" id="map-layer-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>قمر صناعي</button>
+      <button class="map-layer-btn" id="map-layer-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>خريطة الصحراء</button>
       <button class="map-track-btn" id="map-track-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:14px;height:14px"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>تسجيل</button>
       <div class="map-compass" id="map-compass">
         <div class="mc-ring" id="mc-ring">
@@ -1114,12 +1114,11 @@ var userMarkerGL=null;
 var locMarkers=[];
 var currentStyleIdx=0;
 
-// Satellite imagery is the default: real terrain texture, not a recolored street map.
+// Desert-first basemaps: topographic detail is the default, imagery remains available.
 var STYLES=[
-  {name:'قمر صناعي',type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],attribution:'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'},
+  {name:'خريطة الصحراء',type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],attribution:'Tiles © Esri — Sources: Esri, HERE, Garmin, USGS, NGA, EPA, USDA, NPS'},
   {name:'تضاريس وأودية',type:'raster',tiles:['https://tile.opentopomap.org/{z}/{x}/{y}.png'],attribution:'Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)'},
-  {name:'خريطة برية',type:'vector',url:'https://tiles.openfreemap.org/styles/liberty',desert:true},
-  {name:'خريطة عادية',type:'vector',url:'https://tiles.openfreemap.org/styles/liberty',desert:false}
+  {name:'قمر صناعي',type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],attribution:'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'}
 ];
 
 function makeRasterStyle(tiles,attribution){
@@ -1133,14 +1132,16 @@ function initMap(){
     glMap=new maplibregl.Map({
       container:'map-container',
       style:s.type==='vector'?s.url:makeRasterStyle(s.tiles,s.attribution),
-      center:[44.5,26],
-      zoom:6,
+      center:[45.0,25.5],
+      zoom:5.8,
       maxBounds:[[32,14],[58,34]],
       minZoom:5,
       maxZoom:17,
       attributionControl:true
     });
     glMap.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-left');
+    glMap.on('move',updateMarkerLabels);
+    glMap.on('zoom',updateMarkerLabels);
 
     glMap.on('style.load',function(){
       if(STYLES[currentStyleIdx].type==='vector'){
@@ -1209,23 +1210,53 @@ function applyArabicLabels(){
 var terrainColors={'نفود':'#D4A54A','ردمية':'#8A7D6B','زقلة':'#A0522D'};
 var terrainIcons={'نفود':'۩','ردمية':'▪','زقلة':'▲'};
 
+function updateMarkerLabels(){
+  if(!glMap||!locMarkers.length) return;
+  var zoom=glMap.getZoom(), bounds=glMap.getBounds(), accepted=[];
+  if(zoom<8.2){
+    for(var h=0;h<locMarkers.length;h++){
+      var markerEl=locMarkers[h].getElement();
+      var hidden=markerEl.querySelector('.loc-name');
+      var selected=navTarget&&navTarget.name===locMarkers[h].__loc.name;
+      markerEl.style.display=(zoom<7.2&&!selected)?'none':'flex';
+      if(hidden) hidden.style.display='none';
+    }
+    return;
+  }
+  for(var v=0;v<locMarkers.length;v++) locMarkers[v].getElement().style.display='flex';
+  var ranked=locMarkers.slice().sort(function(a,b){
+    var rank={shaaban:0,wadi:1,faydah:2,well:3,truffle:4};
+    return (rank[a.__loc.cat]??5)-(rank[b.__loc.cat]??5);
+  });
+  for(var i=0;i<ranked.length;i++){
+    var marker=ranked[i], loc=marker.__loc;
+    var label=marker.getElement().querySelector('.loc-name');
+    if(!label) continue;
+    if(!bounds.contains([loc.lng,loc.lat])){label.style.display='none';continue;}
+    var p=glMap.project([loc.lng,loc.lat]);
+    var width=Math.max(42,Math.min(130,(loc.name||'').length*7+12));
+    var pad=zoom>=11?4:12;
+    var box={l:p.x-width-pad,r:p.x+18,t:p.y-15-pad,b:p.y+15+pad};
+    var collision=accepted.some(function(q){return !(box.r<q.l||box.l>q.r||box.b<q.t||box.t>q.b);});
+    if(!collision){label.style.display='inline';accepted.push(box);}
+    else label.style.display='none';
+  }
+}
+
 function addLocationMarkers(){
-  // remove old markers
   for(var i=0;i<locMarkers.length;i++) locMarkers[i].remove();
   locMarkers=[];
   for(var i=0;i<LOCS.length;i++){
-    var loc=LOCS[i];
-    var col=catColors[loc.cat]||'#888';
+    var loc=LOCS[i], col=catColors[loc.cat]||'#888';
     var isNav=navTarget&&navTarget.name===loc.name;
-    // marker element with name label
     var el=document.createElement('div');
     el.className='loc-marker';
-    var sz=isNav?16:12;
-    el.innerHTML='<div class="loc-dot" style="width:'+sz+'px;height:'+sz+'px;background:'+col+(isNav?';box-shadow:0 0 12px '+col:'')+'"></div><span class="loc-name" style="color:'+col+'">'+loc.name+'</span>';
+    var sz=isNav?16:10;
+    el.innerHTML='<div class="loc-dot" style="width:'+sz+'px;height:'+sz+'px;background:'+col+(isNav?';box-shadow:0 0 12px '+col:'')+'"></div><span class="loc-name" style="color:'+col+';display:none">'+loc.name+'</span>';
     var marker=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([loc.lng,loc.lat]).addTo(glMap);
-    // click popup with terrain + nav
-    (function(loc,col,marker){
-      el.addEventListener('click',function(e){
+    marker.__loc=loc;
+    (function(loc,col,element){
+      element.addEventListener('click',function(e){
         e.stopPropagation();
         var terrainHTML='';
         if(loc.terrain){
@@ -1242,9 +1273,10 @@ function addLocationMarkers(){
           .setHTML('<div style="direction:rtl;font-family:-apple-system,sans-serif;min-width:130px"><b style="color:'+col+';font-size:15px">'+loc.name+'</b><br><span style="font-size:11px;color:#888">'+loc.region+'</span><br><span style="font-size:10px;color:#aaa">'+loc.desc+'</span>'+terrainHTML+distHTML+'<button class="popup-nav-btn" onclick="startNavFromMap(\''+loc.name.replace(/'/g,"\\'")+'\')">ابدأ الملاحة</button></div>')
           .addTo(glMap);
       });
-    })(loc,col,marker);
+    })(loc,col,el);
     locMarkers.push(marker);
   }
+  updateMarkerLabels();
 }
 
 function updateUserMarker(){
