@@ -448,9 +448,9 @@ nav button .ni svg{width:100%;height:100%}
         <input type="file" id="f-input" accept="image/*">
         <input type="file" id="f-cam-input" accept="image/*" capture="environment">
         <button class="fb-btn" id="btn-native-cam" style="display:none;margin-top:20px;padding:20px 48px;font-size:18px;background:linear-gradient(135deg,var(--gold),var(--brown));border-radius:var(--radius2);box-shadow:0 6px 24px rgba(196,149,74,.4);animation:pulse-btn 2s infinite" onclick="if(window.webkit&&window.webkit.messageHandlers.nativeCamera)window.webkit.messageHandlers.nativeCamera.postMessage('open')">📸 افتح الكاميرا</button>
-        <button class="fb-btn" id="btn-native-gal" style="display:none;margin-top:12px;padding:14px 32px;font-size:14px;background:rgba(255,255,255,.1);border:1px solid var(--dim3);" onclick="if(window.webkit&&window.webkit.messageHandlers.nativeGallery)window.webkit.messageHandlers.nativeGallery.postMessage('open')">🖼️ اختر من المعرض</button>
+        <button class="fb-btn" id="btn-native-gal" style="display:none" onclick="if(window.webkit&&window.webkit.messageHandlers.nativeGallery)window.webkit.messageHandlers.nativeGallery.postMessage('open')">🖼️ اختر من المعرض</button>
         <button class="fb-btn" id="btn-ios-cam" style="display:none;margin-top:20px;padding:20px 48px;font-size:18px;background:linear-gradient(135deg,var(--gold),var(--brown));border-radius:var(--radius2);box-shadow:0 6px 24px rgba(196,149,74,.4);animation:pulse-btn 2s infinite">📸 افتح الكاميرا</button>
-        <button class="fb-btn" id="btn-ios-gal" style="display:none;margin-top:12px;padding:14px 32px;font-size:14px;background:rgba(255,255,255,.1);border:1px solid var(--dim3);">🖼️ اختر من المعرض</button>
+        <button class="fb-btn" id="btn-ios-gal" style="display:none">🖼️ اختر من المعرض</button>
         <button class="fb-btn" id="btn-web-gal" onclick="document.getElementById('f-input').click()">اختر صورة</button>
       </div>
 
@@ -861,29 +861,43 @@ window.nativeCameraError=function(msg){
 };
 
 function startCam(){
-  // Native app mode — show camera button (no auto-open to prevent crash)
+  // Native app mode — auto-open camera via Swift bridge
   if(isNativeApp){
-    document.getElementById('cam-fb').style.display='flex';
+    document.getElementById('cam-fb').style.display='none';
     vid.style.display='none';
-    document.getElementById('cam-fb-msg').innerHTML='اضغط لفتح الكاميرا وتحليل التربة';
-    document.getElementById('btn-native-cam').style.display='block';
-    document.getElementById('btn-native-gal').style.display='block';
+    document.getElementById('btn-native-cam').style.display='none';
+    document.getElementById('btn-native-gal').style.display='none';
     document.getElementById('btn-web-gal').style.display='none';
     camOK=true;
     resPanel.style.display='block';
+    // Auto-open camera after short delay for view readiness
+    setTimeout(function(){
+      try{window.webkit.messageHandlers.nativeCamera.postMessage('open');}catch(e){
+        // Fallback: show tap message if camera fails
+        document.getElementById('cam-fb').style.display='flex';
+        document.getElementById('cam-fb-msg').innerHTML='اضغط لفتح الكاميرا';
+        document.getElementById('btn-native-cam').style.display='block';
+      }
+    },800);
     return;
   }
-  // iOS WebView with non-HTTP scheme (file://, app://, etc.) — getUserMedia won't work
-  // Use file input with capture="environment" which opens the native camera picker
+  // iOS WebView with non-HTTP scheme (file://, app://, etc.) — auto-trigger camera
   if(isIOS&&isNonHTTP){
-    document.getElementById('cam-fb').style.display='flex';
+    document.getElementById('cam-fb').style.display='none';
     vid.style.display='none';
-    document.getElementById('cam-fb-msg').innerHTML='اضغط لفتح الكاميرا وتحليل التربة';
-    document.getElementById('btn-ios-cam').style.display='block';
-    document.getElementById('btn-ios-gal').style.display='block';
     document.getElementById('btn-web-gal').style.display='none';
     camOK=true;
     resPanel.style.display='block';
+    // Try auto-trigger file input with camera
+    setTimeout(function(){
+      try{document.getElementById('f-cam-input').click();}catch(e){}
+      // Show fallback button in case auto-trigger is blocked
+      setTimeout(function(){
+        document.getElementById('cam-fb').style.display='flex';
+        document.getElementById('cam-fb-msg').innerHTML='اضغط لفتح الكاميرا';
+        document.getElementById('btn-ios-cam').style.display='block';
+      },500);
+    },800);
     return;
   }
   // Web mode — try getUserMedia
