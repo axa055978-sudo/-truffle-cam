@@ -43,6 +43,8 @@ jobs:
             var webView: WKWebView!
             var isPickerShowing = false
             var locationManager: CLLocationManager!
+            var pageLoaded = false
+            var lastKnownLocation: CLLocation?
 
             override func viewDidLoad() {
               super.viewDidLoad()
@@ -76,10 +78,12 @@ jobs:
                 webView.loadFileURL(htmlURL, allowingReadAccessTo: htmlURL.deletingLastPathComponent())
               }
 
-              // Setup location manager — only request auth, do NOT start updating yet
+              // Setup location manager
               locationManager = CLLocationManager()
               locationManager.delegate = self
               locationManager.desiredAccuracy = kCLLocationAccuracyBest
+              locationManager.distanceFilter = kCLDistanceFilterNone
+              locationManager.pausesLocationUpdatesAutomatically = false
               locationManager.requestWhenInUseAuthorization()
             }
 
@@ -88,19 +92,45 @@ jobs:
               if manager.authorizationStatus == .authorizedWhenInUse ||
                  manager.authorizationStatus == .authorizedAlways {
                 manager.startUpdatingLocation()
-                // No reload needed — native GPS bridge sends coordinates directly to JS
               }
             }
 
             func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
               guard let loc = locations.last else { return }
-              // Send GPS directly to JS — bypasses web geolocation API limitations with file:// URLs
+              lastKnownLocation = loc
+              sendLocationToJS(loc)
+            }
+
+            func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+              // Log GPS errors to JS console for debugging
+              if pageLoaded {
+                let msg = error.localizedDescription.replacingOccurrences(of: "'", with: "\\'")
+                webView.evaluateJavaScript("console.log('Native GPS error: \(msg)');", completionHandler: nil)
+              }
+            }
+
+            func sendLocationToJS(_ loc: CLLocation) {
+              guard pageLoaded else { return }
               let lat = loc.coordinate.latitude
               let lng = loc.coordinate.longitude
               let spd = loc.speed >= 0 ? loc.speed : 0
               let alt = loc.altitude
               let js = "if(window.nativeGPSUpdate)window.nativeGPSUpdate(\(lat),\(lng),\(spd),\(alt));"
               webView.evaluateJavaScript(js, completionHandler: nil)
+            }
+
+            // MARK: - WKNavigationDelegate (page load complete)
+            func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+              pageLoaded = true
+              // Send cached location immediately now that JS is ready
+              if let loc = lastKnownLocation {
+                sendLocationToJS(loc)
+              }
+              // Safety: ensure location updates are running
+              let status = locationManager.authorizationStatus
+              if status == .authorizedWhenInUse || status == .authorizedAlways {
+                locationManager.startUpdatingLocation()
+              }
             }
 
             override var prefersStatusBarHidden: Bool { return true }
@@ -259,9 +289,9 @@ jobs:
             <key>CFBundleIdentifier</key>
             <string>com.truffle.detector</string>
             <key>CFBundleVersion</key>
-            <string>6</string>
+            <string>7</string>
             <key>CFBundleShortVersionString</key>
-            <string>2.2</string>
+            <string>2.3</string>
             <key>CFBundlePackageType</key>
             <string>APPL</string>
             <key>CFBundleExecutable</key>
