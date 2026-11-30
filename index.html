@@ -446,10 +446,11 @@ nav button .ni svg{width:100%;height:100%}
         <div class="fb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:40px;height:40px"><rect x="2" y="6" width="20" height="14" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 6l1-3h6l1 3"/></svg></div>
         <span id="cam-fb-msg">الكاميرا غير متاحة<br>اضغط لاختيار صورة من المعرض</span>
         <input type="file" id="f-input" accept="image/*">
-        <input type="file" id="f-cam-input" accept="image/*">
+        <input type="file" id="f-cam-input" accept="image/*" capture="environment">
         <button class="fb-btn" id="btn-native-cam" style="display:none;margin-top:20px;padding:20px 48px;font-size:18px;background:linear-gradient(135deg,var(--gold),var(--brown));border-radius:var(--radius2);box-shadow:0 6px 24px rgba(196,149,74,.4);animation:pulse-btn 2s infinite" onclick="if(window.webkit&&window.webkit.messageHandlers.nativeCamera)window.webkit.messageHandlers.nativeCamera.postMessage('open')">📸 افتح الكاميرا</button>
         <button class="fb-btn" id="btn-native-gal" style="display:none;margin-top:12px;padding:14px 32px;font-size:14px;background:rgba(255,255,255,.1);border:1px solid var(--dim3);" onclick="if(window.webkit&&window.webkit.messageHandlers.nativeGallery)window.webkit.messageHandlers.nativeGallery.postMessage('open')">🖼️ اختر من المعرض</button>
-        <button class="fb-btn" id="btn-ios-cam" style="display:none;margin-top:20px;padding:20px 48px;font-size:18px;background:linear-gradient(135deg,var(--gold),var(--brown));border-radius:var(--radius2);box-shadow:0 6px 24px rgba(196,149,74,.4);animation:pulse-btn 2s infinite">📸 التقط صورة أو اختر من المعرض</button>
+        <button class="fb-btn" id="btn-ios-cam" style="display:none;margin-top:20px;padding:20px 48px;font-size:18px;background:linear-gradient(135deg,var(--gold),var(--brown));border-radius:var(--radius2);box-shadow:0 6px 24px rgba(196,149,74,.4);animation:pulse-btn 2s infinite">📸 افتح الكاميرا</button>
+        <button class="fb-btn" id="btn-ios-gal" style="display:none;margin-top:12px;padding:14px 32px;font-size:14px;background:rgba(255,255,255,.1);border:1px solid var(--dim3);">🖼️ اختر من المعرض</button>
         <button class="fb-btn" id="btn-web-gal" onclick="document.getElementById('f-input').click()">اختر صورة</button>
       </div>
 
@@ -879,6 +880,7 @@ function startCam(){
     vid.style.display='none';
     document.getElementById('cam-fb-msg').innerHTML='اضغط لفتح الكاميرا وتحليل التربة';
     document.getElementById('btn-ios-cam').style.display='block';
+    document.getElementById('btn-ios-gal').style.display='block';
     document.getElementById('btn-web-gal').style.display='none';
     camOK=true;
     resPanel.style.display='block';
@@ -947,8 +949,9 @@ document.getElementById('f-cam-input').addEventListener('change',function(e){
   e.target.value='';
 });
 
-// iOS WebView camera/gallery button — opens native iOS picker (Take Photo / Photo Library)
+// iOS WebView camera/gallery buttons
 document.getElementById('btn-ios-cam').addEventListener('click',function(){document.getElementById('f-cam-input').click();});
+document.getElementById('btn-ios-gal').addEventListener('click',function(){document.getElementById('f-input').click();});
 
 // ========== FLASH ==========
 document.getElementById('btn-flash').addEventListener('click',function(){
