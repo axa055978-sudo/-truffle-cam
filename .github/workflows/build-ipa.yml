@@ -45,6 +45,9 @@ jobs:
             var locationManager: CLLocationManager!
             var pageLoaded = false
             var lastKnownLocation: CLLocation?
+            var viewHasAppeared = false
+            var cameraPermissionReady = false
+            var pendingCameraOpen = false
 
             override func viewDidLoad() {
               super.viewDidLoad()
@@ -85,6 +88,33 @@ jobs:
               locationManager.distanceFilter = kCLDistanceFilterNone
               locationManager.pausesLocationUpdatesAutomatically = false
               locationManager.requestWhenInUseAuthorization()
+
+              // Pre-request camera permission early so it's ready
+              let camStatus = AVCaptureDevice.authorizationStatus(for: .video)
+              if camStatus == .authorized {
+                cameraPermissionReady = true
+              } else if camStatus == .notDetermined {
+                AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
+                  DispatchQueue.main.async {
+                    self?.cameraPermissionReady = granted
+                    if granted && (self?.pendingCameraOpen ?? false) {
+                      self?.pendingCameraOpen = false
+                      self?.showCameraPicker()
+                    }
+                  }
+                }
+              }
+            }
+
+            override func viewDidAppear(_ animated: Bool) {
+              super.viewDidAppear(animated)
+              viewHasAppeared = true
+              if pendingCameraOpen && cameraPermissionReady {
+                pendingCameraOpen = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                  self?.showCameraPicker()
+                }
+              }
             }
 
             // MARK: - CLLocationManagerDelegate
@@ -165,13 +195,20 @@ jobs:
             }
 
             func openCamera() {
+              // If view hasn't appeared yet, queue the camera open
+              guard viewHasAppeared else {
+                pendingCameraOpen = true
+                return
+              }
               let status = AVCaptureDevice.authorizationStatus(for: .video)
               switch status {
               case .authorized:
+                cameraPermissionReady = true
                 showCameraPicker()
               case .notDetermined:
                 AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
                   DispatchQueue.main.async {
+                    self?.cameraPermissionReady = granted
                     if granted { self?.showCameraPicker() }
                     else { self?.sendErrorToJS("تم رفض إذن الكاميرا") }
                   }
@@ -187,14 +224,21 @@ jobs:
                 sendErrorToJS("الكاميرا غير متاحة على هذا الجهاز")
                 return
               }
-              // Safety: ensure view is in hierarchy before presenting
-              guard self.view.window != nil else {
-                sendErrorToJS("جاري تحميل التطبيق...")
+              // Safety: ensure view is in hierarchy
+              guard viewHasAppeared, self.view.window != nil else {
+                // Queue for later
+                pendingCameraOpen = true
                 return
               }
               // Safety: ensure no other modal is being presented
-              guard self.presentedViewController == nil else {
-                sendErrorToJS("يرجى المحاولة مرة أخرى")
+              if self.presentedViewController != nil {
+                // Retry after a delay
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                  guard let self = self else { return }
+                  if self.presentedViewController == nil && !self.isPickerShowing {
+                    self.showCameraPicker()
+                  }
+                }
                 return
               }
               isPickerShowing = true
@@ -203,10 +247,18 @@ jobs:
               picker.cameraDevice = .rear
               picker.delegate = self
               picker.modalPresentationStyle = .fullScreen
-              // Delay slightly to ensure UI is ready
-              DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+              // Delay to ensure UI is fully ready
+              DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
                 guard let self = self, self.isPickerShowing else { return }
-                self.present(picker, animated: true) { }
+                guard self.presentedViewController == nil else {
+                  self.isPickerShowing = false
+                  // Retry after modal dismisses
+                  DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                    self?.showCameraPicker()
+                  }
+                  return
+                }
+                self.present(picker, animated: true, completion: nil)
               }
             }
 
