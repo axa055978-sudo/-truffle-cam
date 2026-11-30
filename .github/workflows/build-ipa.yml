@@ -81,15 +81,26 @@ jobs:
               locationManager.delegate = self
               locationManager.desiredAccuracy = kCLLocationAccuracyBest
               locationManager.requestWhenInUseAuthorization()
+              locationManager.startUpdatingLocation()
+
+              // Request camera permission on launch — shows dialog immediately
+              AVCaptureDevice.requestAccess(for: .video) { _ in }
             }
 
             // MARK: - CLLocationManagerDelegate
             func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-              // When authorization changes, reload webview to retry geolocation
               if manager.authorizationStatus == .authorizedWhenInUse ||
                  manager.authorizationStatus == .authorizedAlways {
-                webView.reload()
+                manager.startUpdatingLocation()
+                // Reload webview so geolocation API works
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                  self?.webView.reload()
+                }
               }
+            }
+
+            func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+              // Native location active — web geolocation can piggyback off this
             }
 
             override var prefersStatusBarHidden: Bool { return true }

@@ -725,6 +725,21 @@ for(var i=0;i<navBtns.length;i++){
   })(navBtns[i]);
 }
 
+// ========== PREMIUM BUTTON ==========
+var premBtn=document.querySelector('.prem-cta');
+if(premBtn){
+  premBtn.addEventListener('click',function(e){
+    e.preventDefault();
+    e.stopPropagation();
+    // Unlock all premium features for free
+    document.querySelectorAll('.prem-lock').forEach(function(el){el.style.display='none';});
+    premBtn.textContent='تم التفعيل ✓';
+    premBtn.style.background='var(--green)';
+    premBtn.style.pointerEvents='none';
+    showMsg('تم تفعيل جميع المميزات مجاناً!');
+  });
+}
+
 // ========== GPS ==========
 if(navigator.geolocation){
   navigator.geolocation.watchPosition(function(p){
@@ -754,10 +769,31 @@ if(navigator.geolocation){
     }else if(navTarget&&glMap){
       addNavLine();
     }
-  },function(){
-    var badge=document.getElementById('gps-badge');
-    badge.style.display='inline';badge.textContent='غير متاح';
-  },{enableHighAccuracy:true,maximumAge:5000});
+  },function(err){
+    console.log('GPS error:',err.code,err.message);
+    // Retry with lower accuracy if high accuracy failed
+    if(err.code===1){
+      // Permission denied — show status
+      var badge=document.getElementById('gps-badge');
+      badge.style.display='inline';badge.textContent='مرفوض';
+    }else{
+      // Position unavailable or timeout — retry
+      navigator.geolocation.watchPosition(function(p){
+        gLat=p.coords.latitude;gLng=p.coords.longitude;
+        gSpeed=p.coords.speed;gAlt=p.coords.altitude;
+        var badge=document.getElementById('gps-badge');
+        badge.style.display='inline';
+        badge.innerHTML='<svg style="width:12px;height:12px;vertical-align:-1px;margin-left:4px" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/></svg> '+gLat.toFixed(4)+', '+gLng.toFixed(4);
+        var mapGps=document.getElementById('map-gps');if(mapGps)mapGps.textContent=gLat.toFixed(5)+', '+gLng.toFixed(5);
+        updateNavPanel();updateMapSVG();updateInfoBar();addTrackPoint();
+        if(navFollowMode&&navTarget&&glMap){var nb=bearing(gLat,gLng,navTarget.lat,navTarget.lng);glMap.easeTo({center:[gLng,gLat],bearing:deviceHeading!==null?deviceHeading:nb,pitch:50,duration:600});addNavLine();updateNavMarker();}
+        else if(navTarget&&glMap){addNavLine();}
+      },function(){
+        var badge=document.getElementById('gps-badge');
+        badge.style.display='inline';badge.textContent='غير متاح';
+      },{enableHighAccuracy:false,maximumAge:10000,timeout:15000});
+    }
+  },{enableHighAccuracy:true,maximumAge:5000,timeout:10000});
 }
 
 // ========== COMPASS ==========
@@ -819,16 +855,18 @@ window.nativeCameraError=function(msg){
 };
 
 function startCam(){
-  // Native app mode — show native camera buttons
+  // Native app mode — auto-open camera immediately
   if(isNativeApp){
     document.getElementById('cam-fb').style.display='flex';
     vid.style.display='none';
-    document.getElementById('cam-fb-msg').innerHTML='التقط صورة بالكاميرا أو اختر من المعرض';
+    document.getElementById('cam-fb-msg').innerHTML='جاري فتح الكاميرا...';
     document.getElementById('btn-native-cam').style.display='block';
     document.getElementById('btn-native-gal').style.display='block';
     document.getElementById('btn-web-gal').style.display='none';
     camOK=true;
     resPanel.style.display='block';
+    // Auto-open native camera without needing button press
+    try{window.webkit.messageHandlers.nativeCamera.postMessage('open');}catch(e){}
     return;
   }
   // Web mode — try getUserMedia
