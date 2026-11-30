@@ -43,6 +43,7 @@ jobs:
             var webView: WKWebView!
             var isPickerShowing = false
             var locationManager: CLLocationManager!
+            var initialLoadDone = false
 
             override func viewDidLoad() {
               super.viewDidLoad()
@@ -76,15 +77,16 @@ jobs:
                 webView.loadFileURL(htmlURL, allowingReadAccessTo: htmlURL.deletingLastPathComponent())
               }
 
-              // Setup location manager for GPS permission
+              // Setup location manager — only request auth, do NOT start updating yet
               locationManager = CLLocationManager()
               locationManager.delegate = self
               locationManager.desiredAccuracy = kCLLocationAccuracyBest
               locationManager.requestWhenInUseAuthorization()
-              locationManager.startUpdatingLocation()
+            }
 
-              // Request camera permission on launch — shows dialog immediately
-              AVCaptureDevice.requestAccess(for: .video) { _ in }
+            // MARK: - WKNavigationDelegate
+            func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+              initialLoadDone = true
             }
 
             // MARK: - CLLocationManagerDelegate
@@ -92,15 +94,17 @@ jobs:
               if manager.authorizationStatus == .authorizedWhenInUse ||
                  manager.authorizationStatus == .authorizedAlways {
                 manager.startUpdatingLocation()
-                // Reload webview so geolocation API works
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                  self?.webView.reload()
+                // Only reload after initial load is done
+                if initialLoadDone {
+                  DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    self?.webView.reload()
+                  }
                 }
               }
             }
 
             func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-              // Native location active — web geolocation can piggyback off this
+              // Native location active — web geolocation piggybacks off this
             }
 
             override var prefersStatusBarHidden: Bool { return true }

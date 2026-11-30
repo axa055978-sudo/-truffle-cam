@@ -865,8 +865,8 @@ function startCam(){
     document.getElementById('btn-web-gal').style.display='none';
     camOK=true;
     resPanel.style.display='block';
-    // Auto-open native camera without needing button press
-    try{window.webkit.messageHandlers.nativeCamera.postMessage('open');}catch(e){}
+    // Auto-open native camera after short delay for stability
+    setTimeout(function(){try{window.webkit.messageHandlers.nativeCamera.postMessage('open');}catch(e){}},500);
     return;
   }
   // Web mode — try getUserMedia
