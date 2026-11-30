@@ -39,6 +39,7 @@ jobs:
             WKScriptMessageHandler, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
 
             var webView: WKWebView!
+            var isPickerShowing = false
 
             override func viewDidLoad() {
               super.viewDidLoad()
@@ -114,52 +115,70 @@ jobs:
             }
 
             func showCameraPicker() {
+              guard !isPickerShowing else { return }
               guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
                 sendErrorToJS("الكاميرا غير متاحة على هذا الجهاز")
                 return
               }
+              isPickerShowing = true
               let picker = UIImagePickerController()
               picker.sourceType = .camera
               picker.cameraDevice = .rear
               picker.delegate = self
               picker.modalPresentationStyle = .fullScreen
-              present(picker, animated: true)
+              present(picker, animated: true, completion: nil)
             }
 
             func openGallery() {
+              guard !isPickerShowing else { return }
+              isPickerShowing = true
               let picker = UIImagePickerController()
               picker.sourceType = .photoLibrary
               picker.delegate = self
               picker.modalPresentationStyle = .fullScreen
-              present(picker, animated: true)
+              present(picker, animated: true, completion: nil)
             }
 
             // MARK: - UIImagePickerControllerDelegate
             func imagePickerController(_ picker: UIImagePickerController,
               didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-              picker.dismiss(animated: true)
-              guard let image = info[.originalImage] as? UIImage else { return }
+              picker.dismiss(animated: true) { [weak self] in
+                self?.isPickerShowing = false
+              }
+              guard let image = info[.originalImage] as? UIImage else {
+                sendErrorToJS("فشل في قراءة الصورة")
+                return
+              }
 
-              // Resize for analysis (max 1280px wide)
-              let maxW: CGFloat = 1280
+              // Resize for analysis (max 960px to keep base64 small)
+              let maxW: CGFloat = 960
               var targetSize = image.size
               if targetSize.width > maxW {
                 let scale = maxW / targetSize.width
                 targetSize = CGSize(width: maxW, height: targetSize.height * scale)
               }
-              UIGraphicsBeginImageContextWithOptions(targetSize, false, 1.0)
-              image.draw(in: CGRect(origin: .zero, size: targetSize))
-              let resized = UIGraphicsGetImageFromCurrentImageContext()
-              UIGraphicsEndImageContext()
+              let renderer = UIGraphicsImageRenderer(size: targetSize)
+              let resized = renderer.image { _ in
+                image.draw(in: CGRect(origin: .zero, size: targetSize))
+              }
 
-              guard let final = resized, let data = final.jpegData(compressionQuality: 0.85) else { return }
+              guard let data = resized.jpegData(compressionQuality: 0.7) else {
+                sendErrorToJS("فشل في معالجة الصورة")
+                return
+              }
               let b64 = data.base64EncodedString()
               let js = "window.nativeCameraCallback('data:image/jpeg;base64,\(b64)');"
-              webView.evaluateJavaScript(js, completionHandler: nil)
+              webView.evaluateJavaScript(js) { _, error in
+                if let error = error {
+                  print("JS callback error: \(error.localizedDescription)")
+                }
+              }
             }
 
             func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
-              picker.dismiss(animated: true)
+              picker.dismiss(animated: true) { [weak self] in
+                self?.isPickerShowing = false
+              }
             }
 
             func sendErrorToJS(_ msg: String) {

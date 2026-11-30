@@ -131,6 +131,11 @@ nav button .ni svg{width:100%;height:100%}
 .nav-dest{font-size:15px;font-weight:800;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nav-region{font-size:11px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nav-close{background:var(--red);border:none;color:#fff;width:34px;height:34px;border-radius:50%;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.nav-compass-row{display:flex;flex-direction:column;align-items:center;padding:8px 0 12px;gap:6px}
+.nav-compass-wrap{position:relative;display:flex;align-items:center;justify-content:center}
+.nav-compass-wrap svg{transition:transform .3s ease-out}
+.nav-compass-dist{position:absolute;bottom:-2px;background:var(--card2);color:var(--gold);font-size:11px;font-weight:800;padding:2px 10px;border-radius:8px;border:1px solid var(--dim3)}
+.nav-compass-hint{font-size:10px;color:var(--dim);text-align:center}
 .nav-stats-row{display:flex;gap:0;background:var(--card);border-radius:12px;overflow:hidden}
 .nav-stat{flex:1;text-align:center;padding:8px 4px;position:relative}
 .nav-stat+.nav-stat::before{content:'';position:absolute;left:0;top:20%;height:60%;width:1px;background:var(--dim3)}
@@ -233,8 +238,20 @@ nav button .ni svg{width:100%;height:100%}
 .season-status .ss-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .season-status .ss-label{font-size:13px;font-weight:800;color:var(--gold)}
 .season-status .ss-badge{font-size:10px;padding:4px 10px;border-radius:10px;font-weight:700}
-.season-bar{height:6px;background:var(--card3);border-radius:3px;overflow:hidden;margin-bottom:6px}
-.season-bar-fill{height:100%;border-radius:3px;transition:width .6s ease-out}
+.season-timeline{display:flex;gap:4px;margin-bottom:8px}
+.st-phase{flex:1;background:var(--card3);border-radius:10px;padding:8px 6px;text-align:center;position:relative;opacity:.5;transition:all .3s}
+.st-phase.active{opacity:1;background:var(--card2);border:1px solid var(--gold2)}
+.st-dot{width:8px;height:8px;border-radius:50%;margin:0 auto 5px;background:var(--dim2)}
+.st-phase.active .st-dot{background:var(--gold);box-shadow:0 0 8px var(--gold)}
+.st-phase[data-phase="rain"] .st-dot{background:var(--blue)}
+.st-phase[data-phase="rain"].active .st-dot{background:var(--blue);box-shadow:0 0 8px var(--blue)}
+.st-phase[data-phase="grow"] .st-dot{background:var(--amber)}
+.st-phase[data-phase="grow"].active .st-dot{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.st-phase[data-phase="harvest"] .st-dot{background:var(--green)}
+.st-phase[data-phase="harvest"].active .st-dot{background:var(--green);box-shadow:0 0 8px var(--green)}
+.st-info small{display:block;font-size:8px;color:var(--dim2);margin-bottom:2px}
+.st-info span{display:block;font-size:9px;color:var(--dim);font-weight:700}
+.st-phase.active .st-info span{color:var(--text)}
 .season-hint{font-size:10px;color:var(--dim);line-height:1.5}
 
 .quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
@@ -354,10 +371,15 @@ nav button .ni svg{width:100%;height:100%}
 
     <div class="season-status" id="season-status">
       <div class="ss-top">
-        <span class="ss-label">حالة الموسم</span>
+        <span class="ss-label">تقويم موسم الفقع</span>
         <span class="ss-badge" id="ss-badge" style="background:var(--green-bg);color:var(--green)">موسم نشط</span>
       </div>
-      <div class="season-bar"><div class="season-bar-fill" id="ss-bar" style="width:70%;background:linear-gradient(90deg,var(--gold),var(--green))"></div></div>
+      <div class="season-timeline" id="season-timeline">
+        <div class="st-phase" data-phase="rain"><div class="st-dot"></div><div class="st-info"><small>أكتوبر-نوفمبر</small><span>أمطار الوسم</span></div></div>
+        <div class="st-phase" data-phase="grow"><div class="st-dot"></div><div class="st-info"><small>ديسمبر-يناير</small><span>نمو تحت التربة</span></div></div>
+        <div class="st-phase" data-phase="harvest"><div class="st-dot"></div><div class="st-info"><small>فبراير-أبريل</small><span>موسم الحصاد</span></div></div>
+        <div class="st-phase" data-phase="off"><div class="st-dot"></div><div class="st-info"><small>مايو-سبتمبر</small><span>خارج الموسم</span></div></div>
+      </div>
       <div class="season-hint" id="ss-hint">فترة الحصاد الرئيسية — الظروف مناسبة للبحث عن الفقع</div>
     </div>
 
@@ -385,7 +407,7 @@ nav button .ni svg{width:100%;height:100%}
     <div class="stats-row">
       <div class="stat-box"><div class="sb-val" id="stat-scans">0</div><div class="sb-label">تحليل</div></div>
       <div class="stat-box"><div class="sb-val" id="stat-finds">0</div><div class="sb-label">اكتشاف</div></div>
-      <div class="stat-box"><div class="sb-val" id="stat-locs">84</div><div class="sb-label">موقع</div></div>
+      <div class="stat-box"><div class="sb-val" id="stat-locs">135</div><div class="sb-label">موقع</div></div>
     </div>
 
     <div class="pro-banner" onclick="switchTab('t-premium')">
@@ -456,6 +478,18 @@ nav button .ni svg{width:100%;height:100%}
             <div class="nav-region" id="nav-region">—</div>
           </div>
           <button class="nav-close" id="nav-close">✕</button>
+        </div>
+        <div class="nav-compass-row">
+          <div class="nav-compass-wrap" id="nav-compass-wrap">
+            <svg id="nav-compass-arrow" viewBox="0 0 100 100" width="80" height="80">
+              <circle cx="50" cy="50" r="46" fill="none" stroke="var(--dim3)" stroke-width="2" stroke-dasharray="4 4"/>
+              <circle cx="50" cy="50" r="38" fill="rgba(200,149,106,.06)"/>
+              <path d="M50 10 L62 50 L50 42 L38 50 Z" fill="var(--gold)" stroke="var(--text)" stroke-width="1"/>
+              <text x="50" y="8" text-anchor="middle" fill="var(--dim)" font-size="7" font-weight="700">ش</text>
+            </svg>
+            <div class="nav-compass-dist" id="nav-compass-dist">— كم</div>
+          </div>
+          <div class="nav-compass-hint" id="nav-compass-hint">وجّه الجوال باتجاه السهم</div>
         </div>
         <div class="nav-stats-row">
           <div class="nav-stat"><div class="nav-stat-val" id="nav-dist">—</div><div class="nav-stat-label">مسافة</div></div>
@@ -678,6 +712,11 @@ function switchTab(targetId){
   if(targetId==='t-map'){updateNavPanel();if(glMap){setTimeout(function(){glMap.resize();},100);refreshMapData();}else{setTimeout(initMap,100);}}
   if(targetId==='t-more') hideMoreSub();
 }
+// Expose functions to global scope for inline onclick handlers
+window.switchTab=switchTab;
+window.showMoreSub=showMoreSub;
+window.hideMoreSub=hideMoreSub;
+
 for(var i=0;i<navBtns.length;i++){
   (function(btn){
     var handler=function(e){e.preventDefault();e.stopPropagation();switchTab(btn.getAttribute('data-t'));};
@@ -1268,7 +1307,7 @@ var LOCS=[
   {name:'فيضة الخرمة',region:'القصيم',lat:26.60,lng:43.20,cat:'faydah',desc:'غرب القصيم'},
   {name:'روضة المحمل',region:'حائل',lat:27.50,lng:41.40,cat:'faydah',desc:'جنوب حائل'},
 
-  // ===== أودية (17) =====
+  // ===== أودية (27) =====
   {name:'وادي الرمة',region:'القصيم',lat:26.00,lng:42.00,cat:'wadi',desc:'أطول وادي — 600 كم',terrain:'ردمية'},
   {name:'وادي الباطن',region:'المنطقة الشرقية',lat:28.50,lng:45.50,cat:'wadi',desc:'وادي حفر الباطن',terrain:'ردمية'},
   {name:'وادي حنيفة',region:'الرياض',lat:24.63,lng:46.72,cat:'wadi',desc:'وادي الرياض الرئيسي — 120 كم',terrain:'زقلة'},
@@ -1286,8 +1325,18 @@ var LOCS=[
   {name:'وادي لبن',region:'الرياض',lat:24.60,lng:46.58,cat:'wadi',desc:'رافد وادي حنيفة الغربي',terrain:'ردمية'},
   {name:'وادي نمار',region:'الرياض',lat:24.57,lng:46.62,cat:'wadi',desc:'متنزه وسد نمار',terrain:'زقلة'},
   {name:'وادي تربة',region:'مكة',lat:21.20,lng:41.63,cat:'wadi',desc:'شرق الطائف',terrain:'زقلة'},
+  {name:'وادي عرعر',region:'الحدود الشمالية',lat:30.68,lng:41.20,cat:'wadi',desc:'وادي رئيسي 125 كم — منطقة فقع',terrain:'نفود'},
+  {name:'وادي الأديرع',region:'حائل',lat:27.48,lng:41.69,cat:'wadi',desc:'وادي حائل الرئيسي — معلم طبيعي',terrain:'ردمية'},
+  {name:'وادي الخر',region:'الحدود الشمالية',lat:30.80,lng:41.50,cat:'wadi',desc:'من أكبر أودية الحدود الشمالية',terrain:'نفود'},
+  {name:'وادي بزاخة',region:'حائل',lat:27.22,lng:41.40,cat:'wadi',desc:'جنوب غرب حائل — منطقة فقع',terrain:'ردمية'},
+  {name:'وادي ثادج',region:'القصيم',lat:25.70,lng:42.86,cat:'wadi',desc:'رافد وادي الرمة الجنوبي',terrain:'ردمية'},
+  {name:'وادي الرجلة',region:'القصيم',lat:25.68,lng:42.42,cat:'wadi',desc:'غرب القصيم',terrain:'ردمية'},
+  {name:'وادي الخوير',region:'حائل',lat:27.46,lng:43.34,cat:'wadi',desc:'شرق حائل — منطقة رعوية',terrain:'نفود'},
+  {name:'وادي الحفن',region:'حائل',lat:28.00,lng:41.80,cat:'wadi',desc:'شمال حائل',terrain:'نفود'},
+  {name:'وادي الشعبة',region:'حائل',lat:27.34,lng:42.00,cat:'wadi',desc:'جنوب شرق حائل — منطقة فقع',terrain:'نفود'},
+  {name:'وادي المحلاني',region:'الحدود الشمالية',lat:29.50,lng:42.00,cat:'wadi',desc:'وادي شمالي — قرب رفحاء',terrain:'نفود'},
 
-  // ===== شعبان (27) =====
+  // ===== شعبان (35) =====
   {name:'شعيب الحيسية',region:'الرياض',lat:25.30,lng:46.50,cat:'shaaban',desc:'شرق الرياض',terrain:'ردمية'},
   {name:'شعيب لحا',region:'الرياض',lat:24.65,lng:46.63,cat:'shaaban',desc:'رافد وادي حنيفة',terrain:'ردمية'},
   {name:'شعيب الوقف',region:'القصيم',lat:26.00,lng:43.50,cat:'shaaban',desc:'وسط القصيم',terrain:'زقلة'},
@@ -1314,6 +1363,15 @@ var LOCS=[
   {name:'شعيب المنقا',region:'حائل',lat:28.00,lng:42.00,cat:'shaaban',desc:'شمال حائل',terrain:'نفود'},
   {name:'شعيب الحصاة',region:'الرياض',lat:24.50,lng:46.40,cat:'shaaban',desc:'جنوب غرب الرياض',terrain:'ردمية'},
   {name:'شعيب الأبطح',region:'حائل',lat:27.55,lng:41.60,cat:'shaaban',desc:'حائل — شعيب واسع',terrain:'نفود'},
+  {name:'شعيب الساحل',region:'حائل',lat:27.34,lng:42.68,cat:'shaaban',desc:'شمال شرق حائل — منطقة رعي',terrain:'نفود'},
+  {name:'شعيب الضبعة',region:'حائل',lat:28.38,lng:43.71,cat:'shaaban',desc:'شمال حائل',terrain:'نفود'},
+  {name:'شعيب مغطي',region:'حائل',lat:28.61,lng:44.77,cat:'shaaban',desc:'حدود حائل الشرقية',terrain:'نفود'},
+  {name:'شعيب أم طليحة',region:'حائل',lat:28.43,lng:43.27,cat:'shaaban',desc:'شرق حائل — منطقة فقع',terrain:'نفود'},
+  {name:'شعيب مديسيس',region:'الحدود الشمالية',lat:29.70,lng:42.85,cat:'shaaban',desc:'شعيب شمالي — منطقة فقع',terrain:'نفود'},
+  {name:'شعيب الغرابي',region:'الحدود الشمالية',lat:29.16,lng:44.18,cat:'shaaban',desc:'قرب رفحاء — منطقة فقع',terrain:'نفود'},
+  {name:'شعيب ياطب',region:'حائل',lat:27.52,lng:42.28,cat:'shaaban',desc:'جنوب شرق حائل',terrain:'نفود'},
+  {name:'شعيب الذيبية',region:'المنطقة الشرقية',lat:28.60,lng:45.80,cat:'shaaban',desc:'قرب حفر الباطن — فقع',terrain:'ردمية'},
+  {name:'شعيب الركية',region:'القصيم',lat:26.40,lng:43.90,cat:'shaaban',desc:'شمال القصيم — منطقة فقع',terrain:'ردمية'},
 
   // ===== قلبان — آبار (16) =====
   {name:'قليب الحيد',region:'الرياض',lat:25.60,lng:45.80,cat:'well',desc:'قليب شمال الرياض'},
@@ -1475,7 +1533,14 @@ function formatDist(km){
 
 // ===== NAV PANEL =====
 function updateNavPanel(){
-  if(!navTarget||gLat===null) return;
+  if(!navTarget) return;
+  // Show waiting message if no GPS
+  if(gLat===null){
+    document.getElementById('nav-dest').textContent=navTarget.name;
+    document.getElementById('nav-region').textContent='بانتظار إشارة GPS...';
+    document.getElementById('nav-compass-hint').textContent='بانتظار تحديد الموقع...';
+    return;
+  }
   var dist=haversine(gLat,gLng,navTarget.lat,navTarget.lng);
   var brng=bearing(gLat,gLng,navTarget.lat,navTarget.lng);
   document.getElementById('nav-dest').textContent=navTarget.name;
@@ -1486,9 +1551,23 @@ function updateNavPanel(){
   var driveSpeed=speedKmh>1?speedKmh:5;
   var hours=dist/driveSpeed;
   document.getElementById('nav-eta').textContent=hours<1?Math.round(hours*60)+' د':hours.toFixed(1)+' س';
-  // Speed display
   var spdEl=document.getElementById('nav-speed');
   if(spdEl) spdEl.textContent=Math.round(speedKmh);
+  // Update compass arrow — rotate to point toward destination
+  var arrowEl=document.getElementById('nav-compass-arrow');
+  if(arrowEl){
+    // Arrow rotation = destination bearing - device heading
+    var rotation=brng-(deviceHeading||0);
+    arrowEl.style.transform='rotate('+rotation+'deg)';
+  }
+  var compassDist=document.getElementById('nav-compass-dist');
+  if(compassDist) compassDist.textContent=formatDist(dist);
+  var compassHint=document.getElementById('nav-compass-hint');
+  if(compassHint){
+    if(dist<0.1) compassHint.textContent='وصلت! الموقع قريب جداً';
+    else if(dist<1) compassHint.textContent='اقتربت — '+Math.round(dist*1000)+' متر';
+    else compassHint.textContent='وجّه الجوال باتجاه السهم — '+bearingLabel(brng);
+  }
 }
 
 var navFollowMode=false;
@@ -1498,6 +1577,8 @@ function startNav(loc){
   document.getElementById('map-view').classList.add('nav-mode');
   navFollowMode=true;
   updateNavPanel();refreshMapData();
+  // Request compass permission on iOS when starting nav
+  requestCompassPermission();
   // Enter 3D navigation mode — tilt + zoom + center on user
   if(glMap&&gLat!==null){
     var brng=bearing(gLat,gLng,loc.lat,loc.lng);
@@ -1509,9 +1590,9 @@ function startNav(loc){
       duration:1500,
       essential:true
     });
-    // Switch to nav arrow marker
     updateNavMarker();
   }else if(glMap){
+    // No GPS yet — fly to destination and wait for GPS
     glMap.flyTo({center:[loc.lng,loc.lat],zoom:12,pitch:50,duration:1000});
   }
 }
@@ -1922,24 +2003,29 @@ function updateSeasonStatus(){
   var now=new Date();
   var month=now.getMonth()+1;
   var badge=document.getElementById('ss-badge');
-  var bar=document.getElementById('ss-bar');
   var hint=document.getElementById('ss-hint');
+  var phases=document.querySelectorAll('.st-phase');
+  for(var i=0;i<phases.length;i++) phases[i].classList.remove('active');
+  var activePhase='';
   if(month>=2&&month<=4){
+    activePhase='harvest';
     badge.style.background='var(--green-bg)';badge.style.color='var(--green)';badge.textContent='موسم الحصاد';
-    bar.style.width='90%';bar.style.background='linear-gradient(90deg,var(--gold),var(--green))';
     hint.textContent='أفضل فترة للبحث عن الفقع — اخرج للبر وابحث عن التشققات';
   }else if(month>=12||month===1){
+    activePhase='grow';
     badge.style.background='var(--amber-bg)';badge.style.color='var(--amber)';badge.textContent='نمو تحت التربة';
-    bar.style.width='55%';bar.style.background='linear-gradient(90deg,var(--amber),var(--gold))';
-    hint.textContent='الفقع ينمو تحت التربة الآن — الحصاد قريب';
+    hint.textContent='الفقع ينمو تحت التربة الآن — الحصاد قريب إن شاء الله';
   }else if(month>=10&&month<=11){
-    badge.style.background='var(--blue);opacity:.12';badge.style.color='var(--blue)';badge.textContent='موسم الأمطار';
-    bar.style.width='30%';bar.style.background='linear-gradient(90deg,var(--blue),var(--cyan))';
-    hint.textContent='أمطار الوسم — الأساس لموسم فقع ناجح';
+    activePhase='rain';
+    badge.style.background='rgba(107,158,184,.12)';badge.style.color='var(--blue)';badge.textContent='أمطار الوسم';
+    hint.textContent='فترة أمطار الوسم — الأساس لموسم فقع ناجح';
   }else{
+    activePhase='off';
     badge.style.background='var(--red-bg)';badge.style.color='var(--red)';badge.textContent='خارج الموسم';
-    bar.style.width='10%';bar.style.background='var(--dim2)';
     hint.textContent='الموسم يبدأ مع أمطار الوسم (أكتوبر-نوفمبر)';
+  }
+  for(var i=0;i<phases.length;i++){
+    if(phases[i].getAttribute('data-phase')===activePhase) phases[i].classList.add('active');
   }
 }
 
