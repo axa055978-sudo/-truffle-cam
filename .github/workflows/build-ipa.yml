@@ -104,7 +104,14 @@ jobs:
             }
 
             func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-              // Native location active — web geolocation piggybacks off this
+              guard let loc = locations.last else { return }
+              // Send GPS directly to JS — bypasses web geolocation API limitations with file:// URLs
+              let lat = loc.coordinate.latitude
+              let lng = loc.coordinate.longitude
+              let spd = loc.speed >= 0 ? loc.speed : 0
+              let alt = loc.altitude
+              let js = "if(window.nativeGPSUpdate)window.nativeGPSUpdate(\(lat),\(lng),\(spd),\(alt));"
+              webView.evaluateJavaScript(js, completionHandler: nil)
             }
 
             override var prefersStatusBarHidden: Bool { return true }
@@ -161,13 +168,27 @@ jobs:
                 sendErrorToJS("الكاميرا غير متاحة على هذا الجهاز")
                 return
               }
+              // Safety: ensure view is in hierarchy before presenting
+              guard self.view.window != nil else {
+                sendErrorToJS("جاري تحميل التطبيق...")
+                return
+              }
+              // Safety: ensure no other modal is being presented
+              guard self.presentedViewController == nil else {
+                sendErrorToJS("يرجى المحاولة مرة أخرى")
+                return
+              }
               isPickerShowing = true
               let picker = UIImagePickerController()
               picker.sourceType = .camera
               picker.cameraDevice = .rear
               picker.delegate = self
               picker.modalPresentationStyle = .fullScreen
-              present(picker, animated: true, completion: nil)
+              // Delay slightly to ensure UI is ready
+              DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                guard let self = self, self.isPickerShowing else { return }
+                self.present(picker, animated: true) { }
+              }
             }
 
             func openGallery() {
@@ -244,9 +265,9 @@ jobs:
             <key>CFBundleIdentifier</key>
             <string>com.truffle.detector</string>
             <key>CFBundleVersion</key>
-            <string>5</string>
+            <string>6</string>
             <key>CFBundleShortVersionString</key>
-            <string>2.1</string>
+            <string>2.2</string>
             <key>CFBundlePackageType</key>
             <string>APPL</string>
             <key>CFBundleExecutable</key>

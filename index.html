@@ -88,10 +88,11 @@ nav button .ni svg{width:100%;height:100%}
 #btn-scan{width:64px;height:64px;border-radius:50%;border:3px solid var(--gold);background:rgba(196,149,74,.08);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:22px;transition:all .2s}
 #btn-scan.on{background:rgba(196,149,74,.3);box-shadow:0 0 0 0 rgba(196,149,74,.4);animation:scanPulse 1.5s infinite}
 @keyframes scanPulse{0%,100%{box-shadow:0 0 0 0 rgba(196,149,74,.4)}50%{box-shadow:0 0 0 10px rgba(196,149,74,0)}}
+@keyframes pulse-btn{0%,100%{transform:scale(1);box-shadow:0 6px 24px rgba(196,149,74,.4)}50%{transform:scale(1.05);box-shadow:0 8px 32px rgba(196,149,74,.6)}}
 
 #cam-fb{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--card);z-index:3}
 #cam-fb .fb-ico{font-size:48px;margin-bottom:10px}
-#cam-fb span{color:var(--dim);font-size:13px;text-align:center;padding:0 20px;line-height:1.6}
+#cam-fb span{color:var(--text2);font-size:16px;font-weight:600;text-align:center;padding:0 20px;line-height:1.6}
 #cam-fb input{display:none}
 #cam-fb .fb-btn{margin-top:16px;padding:12px 28px;border:none;border-radius:var(--radius2);background:linear-gradient(135deg,var(--gold),var(--brown));color:#fff;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 4px 16px rgba(196,149,74,.3)}
 
@@ -445,8 +446,8 @@ nav button .ni svg{width:100%;height:100%}
         <div class="fb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:40px;height:40px"><rect x="2" y="6" width="20" height="14" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 6l1-3h6l1 3"/></svg></div>
         <span id="cam-fb-msg">الكاميرا غير متاحة<br>اضغط لاختيار صورة من المعرض</span>
         <input type="file" id="f-input" accept="image/*" capture="environment">
-        <button class="fb-btn" id="btn-native-cam" style="display:none;margin-top:16px;padding:14px 32px;background:linear-gradient(135deg,var(--gold),var(--brown));" onclick="if(window.webkit&&window.webkit.messageHandlers.nativeCamera)window.webkit.messageHandlers.nativeCamera.postMessage('open')">التقط صورة</button>
-        <button class="fb-btn" id="btn-native-gal" style="display:none;margin-top:8px;padding:12px 28px;background:rgba(255,255,255,.1);border:1px solid var(--dim3);" onclick="if(window.webkit&&window.webkit.messageHandlers.nativeGallery)window.webkit.messageHandlers.nativeGallery.postMessage('open')">اختر من المعرض</button>
+        <button class="fb-btn" id="btn-native-cam" style="display:none;margin-top:20px;padding:20px 48px;font-size:18px;background:linear-gradient(135deg,var(--gold),var(--brown));border-radius:var(--radius2);box-shadow:0 6px 24px rgba(196,149,74,.4);animation:pulse-btn 2s infinite" onclick="if(window.webkit&&window.webkit.messageHandlers.nativeCamera)window.webkit.messageHandlers.nativeCamera.postMessage('open')">📸 افتح الكاميرا</button>
+        <button class="fb-btn" id="btn-native-gal" style="display:none;margin-top:12px;padding:14px 32px;font-size:14px;background:rgba(255,255,255,.1);border:1px solid var(--dim3);" onclick="if(window.webkit&&window.webkit.messageHandlers.nativeGallery)window.webkit.messageHandlers.nativeGallery.postMessage('open')">🖼️ اختر من المعرض</button>
         <button class="fb-btn" id="btn-web-gal" onclick="document.getElementById('f-input').click()">اختر صورة</button>
       </div>
 
@@ -741,56 +742,44 @@ if(premBtn){
 }
 
 // ========== GPS ==========
+// Native GPS bridge — Swift sends coordinates directly via evaluateJavaScript
+// This bypasses navigator.geolocation limitations with file:// URLs in WKWebView
+function handleGPSUpdate(lat,lng,speed,alt){
+  gLat=lat;gLng=lng;gSpeed=speed;gAlt=alt;
+  var badge=document.getElementById('gps-badge');
+  badge.style.display='inline';
+  badge.innerHTML='<svg style="width:12px;height:12px;vertical-align:-1px;margin-left:4px" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/></svg> '+gLat.toFixed(4)+', '+gLng.toFixed(4);
+  var mapGps=document.getElementById('map-gps');if(mapGps)mapGps.textContent=gLat.toFixed(5)+', '+gLng.toFixed(5);
+  document.getElementById('nc-status').textContent='';
+  updateNavPanel();
+  updateMapSVG();
+  updateInfoBar();
+  addTrackPoint();
+  updateNearbyLocations();
+  if(navFollowMode&&navTarget&&glMap){
+    var navBrng=bearing(gLat,gLng,navTarget.lat,navTarget.lng);
+    var mapBearing=deviceHeading!==null?deviceHeading:navBrng;
+    glMap.easeTo({center:[gLng,gLat],bearing:mapBearing,pitch:50,duration:600});
+    addNavLine();updateNavMarker();
+  }else if(navTarget&&glMap){addNavLine();}
+}
+// Exposed to native Swift bridge
+window.nativeGPSUpdate=handleGPSUpdate;
+
+// Also try web geolocation as fallback (works in Safari/web mode)
 if(navigator.geolocation){
   navigator.geolocation.watchPosition(function(p){
-    gLat=p.coords.latitude;gLng=p.coords.longitude;
-    gSpeed=p.coords.speed;
-    gAlt=p.coords.altitude;
-    var badge=document.getElementById('gps-badge');
-    badge.style.display='inline';
-    badge.innerHTML='<svg style="width:12px;height:12px;vertical-align:-1px;margin-left:4px" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/></svg> '+gLat.toFixed(4)+', '+gLng.toFixed(4);
-    var mapGps=document.getElementById('map-gps');if(mapGps)mapGps.textContent=gLat.toFixed(5)+', '+gLng.toFixed(5);
-    updateNavPanel();
-    updateMapSVG();
-    updateInfoBar();
-    addTrackPoint();
-    // Follow mode: Google Maps style — center, rotate, update line
-    if(navFollowMode&&navTarget&&glMap){
-      var navBrng=bearing(gLat,gLng,navTarget.lat,navTarget.lng);
-      var mapBearing=deviceHeading!==null?deviceHeading:navBrng;
-      glMap.easeTo({
-        center:[gLng,gLat],
-        bearing:mapBearing,
-        pitch:50,
-        duration:600
-      });
-      addNavLine();
-      updateNavMarker();
-    }else if(navTarget&&glMap){
-      addNavLine();
-    }
+    handleGPSUpdate(p.coords.latitude,p.coords.longitude,p.coords.speed,p.coords.altitude);
   },function(err){
-    console.log('GPS error:',err.code,err.message);
-    // Retry with lower accuracy if high accuracy failed
+    console.log('GPS web fallback error:',err.code,err.message);
     if(err.code===1){
-      // Permission denied — show status
       var badge=document.getElementById('gps-badge');
-      badge.style.display='inline';badge.textContent='مرفوض';
-    }else{
-      // Position unavailable or timeout — retry
+      if(!gLat){badge.style.display='inline';badge.textContent='مرفوض';}
+    }else if(!gLat){
       navigator.geolocation.watchPosition(function(p){
-        gLat=p.coords.latitude;gLng=p.coords.longitude;
-        gSpeed=p.coords.speed;gAlt=p.coords.altitude;
-        var badge=document.getElementById('gps-badge');
-        badge.style.display='inline';
-        badge.innerHTML='<svg style="width:12px;height:12px;vertical-align:-1px;margin-left:4px" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/></svg> '+gLat.toFixed(4)+', '+gLng.toFixed(4);
-        var mapGps=document.getElementById('map-gps');if(mapGps)mapGps.textContent=gLat.toFixed(5)+', '+gLng.toFixed(5);
-        updateNavPanel();updateMapSVG();updateInfoBar();addTrackPoint();
-        if(navFollowMode&&navTarget&&glMap){var nb=bearing(gLat,gLng,navTarget.lat,navTarget.lng);glMap.easeTo({center:[gLng,gLat],bearing:deviceHeading!==null?deviceHeading:nb,pitch:50,duration:600});addNavLine();updateNavMarker();}
-        else if(navTarget&&glMap){addNavLine();}
+        handleGPSUpdate(p.coords.latitude,p.coords.longitude,p.coords.speed,p.coords.altitude);
       },function(){
-        var badge=document.getElementById('gps-badge');
-        badge.style.display='inline';badge.textContent='غير متاح';
+        if(!gLat){var badge=document.getElementById('gps-badge');badge.style.display='inline';badge.textContent='غير متاح';}
       },{enableHighAccuracy:false,maximumAge:10000,timeout:15000});
     }
   },{enableHighAccuracy:true,maximumAge:5000,timeout:10000});
@@ -855,18 +844,16 @@ window.nativeCameraError=function(msg){
 };
 
 function startCam(){
-  // Native app mode — auto-open camera immediately
+  // Native app mode — show camera button (no auto-open to prevent crash)
   if(isNativeApp){
     document.getElementById('cam-fb').style.display='flex';
     vid.style.display='none';
-    document.getElementById('cam-fb-msg').innerHTML='جاري فتح الكاميرا...';
+    document.getElementById('cam-fb-msg').innerHTML='اضغط لفتح الكاميرا وتحليل التربة';
     document.getElementById('btn-native-cam').style.display='block';
     document.getElementById('btn-native-gal').style.display='block';
     document.getElementById('btn-web-gal').style.display='none';
     camOK=true;
     resPanel.style.display='block';
-    // Auto-open native camera after short delay for stability
-    setTimeout(function(){try{window.webkit.messageHandlers.nativeCamera.postMessage('open');}catch(e){}},500);
     return;
   }
   // Web mode — try getUserMedia
