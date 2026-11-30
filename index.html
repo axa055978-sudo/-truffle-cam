@@ -445,9 +445,12 @@ nav button .ni svg{width:100%;height:100%}
       <div id="cam-fb" style="display:none">
         <div class="fb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:40px;height:40px"><rect x="2" y="6" width="20" height="14" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 6l1-3h6l1 3"/></svg></div>
         <span id="cam-fb-msg">الكاميرا غير متاحة<br>اضغط لاختيار صورة من المعرض</span>
-        <input type="file" id="f-input" accept="image/*" capture="environment">
+        <input type="file" id="f-input" accept="image/*">
+        <input type="file" id="f-cam-input" accept="image/*" capture="environment">
         <button class="fb-btn" id="btn-native-cam" style="display:none;margin-top:20px;padding:20px 48px;font-size:18px;background:linear-gradient(135deg,var(--gold),var(--brown));border-radius:var(--radius2);box-shadow:0 6px 24px rgba(196,149,74,.4);animation:pulse-btn 2s infinite" onclick="if(window.webkit&&window.webkit.messageHandlers.nativeCamera)window.webkit.messageHandlers.nativeCamera.postMessage('open')">📸 افتح الكاميرا</button>
         <button class="fb-btn" id="btn-native-gal" style="display:none;margin-top:12px;padding:14px 32px;font-size:14px;background:rgba(255,255,255,.1);border:1px solid var(--dim3);" onclick="if(window.webkit&&window.webkit.messageHandlers.nativeGallery)window.webkit.messageHandlers.nativeGallery.postMessage('open')">🖼️ اختر من المعرض</button>
+        <button class="fb-btn" id="btn-ios-cam" style="display:none;margin-top:20px;padding:20px 48px;font-size:18px;background:linear-gradient(135deg,var(--gold),var(--brown));border-radius:var(--radius2);box-shadow:0 6px 24px rgba(196,149,74,.4);animation:pulse-btn 2s infinite">📸 افتح الكاميرا</button>
+        <button class="fb-btn" id="btn-ios-gal" style="display:none;margin-top:12px;padding:14px 32px;font-size:14px;background:rgba(255,255,255,.1);border:1px solid var(--dim3);">🖼️ اختر من المعرض</button>
         <button class="fb-btn" id="btn-web-gal" onclick="document.getElementById('f-input').click()">اختر صورة</button>
       </div>
 
@@ -770,21 +773,31 @@ window.nativeGPSUpdate=handleGPSUpdate;
 
 // Also try web geolocation as fallback (works in Safari/web mode)
 if(navigator.geolocation){
-  navigator.geolocation.watchPosition(function(p){
-    handleGPSUpdate(p.coords.latitude,p.coords.longitude,p.coords.speed,p.coords.altitude);
-  },function(err){
-    console.log('GPS web fallback error:',err.code,err.message);
+  var geoFallbackDone=false;
+  function geoSuccess(p){handleGPSUpdate(p.coords.latitude,p.coords.longitude,p.coords.speed,p.coords.altitude);}
+  navigator.geolocation.watchPosition(geoSuccess,function(err){
+    console.log('GPS error:',err.code,err.message);
+    var badge=document.getElementById('gps-badge');
     if(err.code===1){
-      var badge=document.getElementById('gps-badge');
-      if(!gLat){badge.style.display='inline';badge.textContent='مرفوض';}
-    }else if(!gLat){
-      navigator.geolocation.watchPosition(function(p){
-        handleGPSUpdate(p.coords.latitude,p.coords.longitude,p.coords.speed,p.coords.altitude);
-      },function(){
-        if(!gLat){var badge=document.getElementById('gps-badge');badge.style.display='inline';badge.textContent='غير متاح';}
-      },{enableHighAccuracy:false,maximumAge:10000,timeout:15000});
+      // PERMISSION_DENIED — in WKWebView this may mean the app itself lacks location permission
+      if(!gLat){
+        badge.style.display='inline';
+        badge.style.color='var(--red)';
+        badge.textContent=isNonHTTP?'فعّل الموقع من إعدادات التطبيق والجهاز':'فعّل الموقع من إعدادات المتصفح';
+      }
+    }else if(!geoFallbackDone){
+      geoFallbackDone=true;
+      if(!gLat){badge.style.display='inline';badge.textContent='جاري تحديد الموقع...';}
+      navigator.geolocation.watchPosition(geoSuccess,function(err2){
+        if(!gLat){
+          badge.style.display='inline';
+          badge.style.color='var(--red)';
+          if(err2.code===1) badge.textContent='فعّل الموقع من إعدادات التطبيق والجهاز';
+          else badge.textContent='GPS غير متاح — تأكد من تفعيل خدمات الموقع';
+        }
+      },{enableHighAccuracy:false,maximumAge:30000,timeout:30000});
     }
-  },{enableHighAccuracy:true,maximumAge:5000,timeout:10000});
+  },{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
 }
 
 // ========== COMPASS ==========
@@ -822,6 +835,8 @@ initCompass();
 // ========== CAMERA ==========
 var camRetries=0;
 var isNativeApp=!!(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.nativeCamera);
+var isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
+var isNonHTTP=location.protocol!=='https:'&&location.protocol!=='http:';
 
 // Native camera callback — receives base64 image from Swift
 window.nativeCameraCallback=function(dataUrl){
@@ -853,6 +868,19 @@ function startCam(){
     document.getElementById('cam-fb-msg').innerHTML='اضغط لفتح الكاميرا وتحليل التربة';
     document.getElementById('btn-native-cam').style.display='block';
     document.getElementById('btn-native-gal').style.display='block';
+    document.getElementById('btn-web-gal').style.display='none';
+    camOK=true;
+    resPanel.style.display='block';
+    return;
+  }
+  // iOS WebView with non-HTTP scheme (file://, app://, etc.) — getUserMedia won't work
+  // Use file input with capture="environment" which opens the native camera picker
+  if(isIOS&&isNonHTTP){
+    document.getElementById('cam-fb').style.display='flex';
+    vid.style.display='none';
+    document.getElementById('cam-fb-msg').innerHTML='اضغط لفتح الكاميرا وتحليل التربة';
+    document.getElementById('btn-ios-cam').style.display='block';
+    document.getElementById('btn-ios-gal').style.display='block';
     document.getElementById('btn-web-gal').style.display='none';
     camOK=true;
     resPanel.style.display='block';
@@ -901,6 +929,30 @@ document.getElementById('f-input').addEventListener('change',function(e){
   img.src=URL.createObjectURL(f);
 });
 
+// Camera file input handler (capture="environment" opens native camera on iOS)
+document.getElementById('f-cam-input').addEventListener('change',function(e){
+  var f=e.target.files[0];if(!f)return;
+  var img=new Image();
+  img.onload=function(){
+    cvs.width=img.width;cvs.height=img.height;
+    ctx.drawImage(img,0,0);
+    var r=analyze();showRes(r);resPanel.style.display='block';
+    var tc=document.createElement('canvas');tc.width=120;tc.height=90;
+    tc.getContext('2d').drawImage(img,0,0,120,90);
+    r.thumb=tc.toDataURL('image/jpeg',0.6);
+    r.time=Date.now();r.lat=gLat;r.lng=gLng;
+    hist.unshift(r);if(hist.length>50)hist.pop();
+    try{localStorage.setItem('trf_hist2',JSON.stringify(hist));}catch(ex){}
+    showMsg('تم تحليل الصورة وحفظ النتيجة');
+  };
+  img.src=URL.createObjectURL(f);
+  e.target.value='';
+});
+
+// iOS WebView camera/gallery buttons
+document.getElementById('btn-ios-cam').addEventListener('click',function(){document.getElementById('f-cam-input').click();});
+document.getElementById('btn-ios-gal').addEventListener('click',function(){document.getElementById('f-input').click();});
+
 // ========== FLASH ==========
 document.getElementById('btn-flash').addEventListener('click',function(){
   if(!stream)return;
@@ -918,6 +970,7 @@ document.getElementById('btn-flash').addEventListener('click',function(){
 // ========== SCAN ==========
 document.getElementById('btn-scan').addEventListener('click',function(){
   if(isNativeApp){window.webkit.messageHandlers.nativeCamera.postMessage('scan');return;}
+  if(isIOS&&isNonHTTP){document.getElementById('f-cam-input').click();return;}
   if(scanning)stopScan();else startScan();
 });
 function startScan(){
@@ -943,6 +996,7 @@ function doScan(){
 // ========== CAPTURE ==========
 document.getElementById('btn-cap').addEventListener('click',function(){
   if(isNativeApp){window.webkit.messageHandlers.nativeCamera.postMessage('capture');return;}
+  if(isIOS&&isNonHTTP){document.getElementById('f-cam-input').click();return;}
   if(!camOK)return;
   cvs.width=vid.videoWidth||640;cvs.height=vid.videoHeight||480;
   ctx.drawImage(vid,0,0);
