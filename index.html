@@ -744,6 +744,7 @@ if(premBtn){
 // ========== GPS ==========
 // Native GPS bridge — Swift sends coordinates directly via evaluateJavaScript
 // This bypasses navigator.geolocation limitations with file:// URLs in WKWebView
+var lastNearbyUpdate=0;
 function handleGPSUpdate(lat,lng,speed,alt){
   gLat=lat;gLng=lng;gSpeed=speed;gAlt=alt;
   var badge=document.getElementById('gps-badge');
@@ -752,10 +753,11 @@ function handleGPSUpdate(lat,lng,speed,alt){
   var mapGps=document.getElementById('map-gps');if(mapGps)mapGps.textContent=gLat.toFixed(5)+', '+gLng.toFixed(5);
   document.getElementById('nc-status').textContent='';
   updateNavPanel();
-  updateMapSVG();
   updateInfoBar();
   addTrackPoint();
-  updateNearbyLocations();
+  // Throttle heavy updates — nearby locations every 5s, map SVG every 2s
+  var now=Date.now();
+  if(now-lastNearbyUpdate>5000){lastNearbyUpdate=now;updateNearbyLocations();updateMapSVG();}
   if(navFollowMode&&navTarget&&glMap){
     var navBrng=bearing(gLat,gLng,navTarget.lat,navTarget.lng);
     var mapBearing=deviceHeading!==null?deviceHeading:navBrng;
@@ -2021,7 +2023,6 @@ function drawTrack(){
 }
 
 // ===== INFO BAR =====
-var gAlt=null;
 function updateInfoBar(){
   var speedEl=document.getElementById('mib-speed');
   var altEl=document.getElementById('mib-alt');

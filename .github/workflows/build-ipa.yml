@@ -43,7 +43,6 @@ jobs:
             var webView: WKWebView!
             var isPickerShowing = false
             var locationManager: CLLocationManager!
-            var initialLoadDone = false
 
             override func viewDidLoad() {
               super.viewDidLoad()
@@ -84,22 +83,12 @@ jobs:
               locationManager.requestWhenInUseAuthorization()
             }
 
-            // MARK: - WKNavigationDelegate
-            func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-              initialLoadDone = true
-            }
-
             // MARK: - CLLocationManagerDelegate
             func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
               if manager.authorizationStatus == .authorizedWhenInUse ||
                  manager.authorizationStatus == .authorizedAlways {
                 manager.startUpdatingLocation()
-                // Only reload after initial load is done
-                if initialLoadDone {
-                  DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                    self?.webView.reload()
-                  }
-                }
+                // No reload needed — native GPS bridge sends coordinates directly to JS
               }
             }
 
@@ -193,12 +182,17 @@ jobs:
 
             func openGallery() {
               guard !isPickerShowing else { return }
+              guard self.view.window != nil else { return }
+              guard self.presentedViewController == nil else { return }
               isPickerShowing = true
               let picker = UIImagePickerController()
               picker.sourceType = .photoLibrary
               picker.delegate = self
               picker.modalPresentationStyle = .fullScreen
-              present(picker, animated: true, completion: nil)
+              DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+                guard let self = self, self.isPickerShowing else { return }
+                self.present(picker, animated: true, completion: nil)
+              }
             }
 
             // MARK: - UIImagePickerControllerDelegate
