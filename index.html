@@ -1473,7 +1473,30 @@ function doCoordSearch(){
   else if(v1>=16&&v1<=33&&v2>=34&&v2<=56){lat=v1;lng=v2;}
   else{lat=v1;lng=v2;}
   if(lat<-90||lat>90||lng<-180||lng>180){showMsg('إحداثيات غير صحيحة');return;}
-  if(!glMap){showMsg('الخريطة لم تتحمل بعد');return;}
+  if(!glMap){
+    // Auto-switch to map tab and init map, then fly to coords
+    switchTab('t-map');
+    var waitCount=0;
+    var waitMap=setInterval(function(){
+      waitCount++;
+      if(glMap){
+        clearInterval(waitMap);
+        glMap.once('load',function(){
+          doFlyToCoord(lat,lng);
+        });
+        if(glMap.loaded()){doFlyToCoord(lat,lng);}
+      }else if(waitCount>30){
+        clearInterval(waitMap);
+        showMsg('الخريطة لم تتحمل - تأكد من الاتصال بالإنترنت');
+      }
+    },200);
+    return;
+  }
+  doFlyToCoord(lat,lng);
+}
+
+function doFlyToCoord(lat,lng){
+  if(!glMap)return;
   glMap.flyTo({center:[lng,lat],zoom:14,duration:1500});
   if(coordSearchMarker){coordSearchMarker.remove();coordSearchMarker=null;}
   if(coordSearchPopup){coordSearchPopup.remove();coordSearchPopup=null;}

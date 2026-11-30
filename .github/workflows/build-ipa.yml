@@ -34,12 +34,15 @@ jobs:
           import UIKit
           import WebKit
           import AVFoundation
+          import CoreLocation
 
           class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
-            WKScriptMessageHandler, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+            WKScriptMessageHandler, UIImagePickerControllerDelegate, UINavigationControllerDelegate,
+            CLLocationManagerDelegate {
 
             var webView: WKWebView!
             var isPickerShowing = false
+            var locationManager: CLLocationManager!
 
             override func viewDidLoad() {
               super.viewDidLoad()
@@ -72,13 +75,28 @@ jobs:
               if let htmlURL = Bundle.main.url(forResource: "index", withExtension: "html") {
                 webView.loadFileURL(htmlURL, allowingReadAccessTo: htmlURL.deletingLastPathComponent())
               }
+
+              // Setup location manager for GPS permission
+              locationManager = CLLocationManager()
+              locationManager.delegate = self
+              locationManager.desiredAccuracy = kCLLocationAccuracyBest
+              locationManager.requestWhenInUseAuthorization()
+            }
+
+            // MARK: - CLLocationManagerDelegate
+            func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+              // When authorization changes, reload webview to retry geolocation
+              if manager.authorizationStatus == .authorizedWhenInUse ||
+                 manager.authorizationStatus == .authorizedAlways {
+                webView.reload()
+              }
             }
 
             override var prefersStatusBarHidden: Bool { return true }
             override var preferredStatusBarStyle: UIStatusBarStyle { return .lightContent }
             override var prefersHomeIndicatorAutoHidden: Bool { return true }
 
-            // MARK: - WKUIDelegate (camera permission grant)
+            // MARK: - WKUIDelegate (camera + geolocation permission grant)
             func webView(_ webView: WKWebView,
               requestMediaCapturePermissionFor origin: WKSecurityOrigin,
               initiatedByFrame frame: WKFrameInfo,
@@ -87,10 +105,18 @@ jobs:
               decisionHandler(.grant)
             }
 
+            func webView(_ webView: WKWebView,
+              requestGeolocationPermissionFor origin: WKSecurityOrigin,
+              initiatedByFrame frame: WKFrameInfo,
+              decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+              decisionHandler(.grant)
+            }
+
             // MARK: - WKScriptMessageHandler (native camera bridge)
             func userContentController(_ userContentController: WKUserContentController,
               didReceive message: WKScriptMessage) {
               if message.name == "nativeCamera" {
+                // Handle all camera messages: open, scan, capture
                 openCamera()
               } else if message.name == "nativeGallery" {
                 openGallery()
