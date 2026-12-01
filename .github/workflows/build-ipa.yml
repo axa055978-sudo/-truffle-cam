@@ -179,12 +179,19 @@ jobs:
               }
               let status = AVCaptureDevice.authorizationStatus(for: .video)
               if status == .authorized {
-                showCameraPicker()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                  self?.showCameraPicker()
+                }
               } else if status == .notDetermined {
                 AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
                   DispatchQueue.main.async {
-                    if granted { self?.showCameraPicker() }
-                    else { self?.sendErrorToJS("تم رفض إذن الكاميرا") }
+                    if granted {
+                      DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                        self?.showCameraPicker()
+                      }
+                    } else {
+                      self?.sendErrorToJS("تم رفض إذن الكاميرا")
+                    }
                   }
                 }
               } else {
@@ -202,14 +209,27 @@ jobs:
                 pendingCameraOpen = true
                 return
               }
-              guard self.presentedViewController == nil else { return }
+              if self.presentedViewController != nil {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                  guard let self = self, self.presentedViewController == nil else { return }
+                  self.showCameraPicker()
+                }
+                return
+              }
               isPickerShowing = true
               let picker = UIImagePickerController()
               picker.sourceType = .camera
               picker.cameraDevice = .rear
               picker.delegate = self
               picker.modalPresentationStyle = .fullScreen
-              self.present(picker, animated: true, completion: nil)
+              DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                guard let self = self, self.isPickerShowing else { return }
+                guard self.presentedViewController == nil else {
+                  self.isPickerShowing = false
+                  return
+                }
+                self.present(picker, animated: true, completion: nil)
+              }
             }
 
             func openGallery() {
@@ -266,6 +286,10 @@ jobs:
             func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
               picker.dismiss(animated: true) { [weak self] in
                 self?.isPickerShowing = false
+                // Tell JS to re-show the tap-to-open button
+                self?.webView.evaluateJavaScript(
+                  "var fb=document.getElementById('cam-fb');if(fb){fb.style.display='flex';fb.onclick=function(){fb.onclick=null;fb.style.display='none';try{window.webkit.messageHandlers.nativeCamera.postMessage('open')}catch(e){fb.style.display='flex'}}}",
+                  completionHandler: nil)
               }
             }
 
