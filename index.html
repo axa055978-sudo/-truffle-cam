@@ -1770,7 +1770,8 @@ var currentStyleIdx=0;
 var STYLES=[
   {name:'قمر صناعي',type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],attribution:'Tiles © Esri — Esri, Maxar, Earthstar Geographics'},
   {name:'تضاريس',type:'raster',tiles:['https://tile.opentopomap.org/{z}/{x}/{y}.png'],attribution:'© OpenStreetMap, SRTM | © OpenTopoMap'},
-  {name:'خريطة عادية',type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],attribution:'Tiles © Esri'}
+  {name:'خريطة عادية',type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],attribution:'Tiles © Esri'},
+  {name:'أودية وشعبان',type:'vector',url:'https://tiles.openfreemap.org/styles/liberty',desert:true}
 ];
 
 function makeRasterStyle(tiles,attribution){
@@ -1811,7 +1812,11 @@ function initMap(){
     glMap.on('style.load',function(){
       if(STYLES[currentStyleIdx].type==='vector'){
         applyArabicLabels();
-        if(STYLES[currentStyleIdx].desert) applyDesertTheme();
+        if(STYLES[currentStyleIdx].desert){
+          applyDesertTheme();
+          enhanceWaterways();
+          addTerrainToVectorStyle();
+        }
       }
       addLocationMarkers();
       updateUserMarker();
@@ -1845,6 +1850,74 @@ function applyDesertTheme(){
       }
     }catch(e){}
   }
+}
+
+function enhanceWaterways(){
+  if(!glMap) return;
+  var style=glMap.getStyle();
+  if(!style||!style.layers) return;
+  for(var i=0;i<style.layers.length;i++){
+    var layer=style.layers[i];
+    var id=layer.id.toLowerCase();
+    try{
+      // خطوط الأودية والشعبان - تكبير وتوضيح
+      if(id.indexOf('waterway')!==-1 && layer.type==='line'){
+        glMap.setPaintProperty(layer.id,'line-color','#4A90D9');
+        glMap.setPaintProperty(layer.id,'line-width',['interpolate',['linear'],['zoom'],5,0.5,8,1.5,10,2.5,13,4,16,6]);
+        glMap.setPaintProperty(layer.id,'line-opacity',0.85);
+      }
+      // أسماء الأودية والمياه - خط أكبر وأوضح
+      if((id.indexOf('waterway')!==-1||id.indexOf('water_name')!==-1||id.indexOf('water-name')!==-1) && layer.type==='symbol'){
+        glMap.setPaintProperty(layer.id,'text-color','#1a5276');
+        glMap.setPaintProperty(layer.id,'text-halo-color','rgba(255,248,230,0.9)');
+        glMap.setPaintProperty(layer.id,'text-halo-width',2.5);
+        glMap.setLayoutProperty(layer.id,'text-size',['interpolate',['linear'],['zoom'],6,10,8,13,10,16,13,20]);
+        glMap.setLayoutProperty(layer.id,'visibility','visible');
+        glMap.setLayoutProperty(layer.id,'symbol-spacing',150);
+      }
+      // بحيرات ومسطحات مائية
+      if(id.indexOf('water')!==-1 && id.indexOf('waterway')===-1 && id.indexOf('name')===-1 && layer.type==='fill'){
+        glMap.setPaintProperty(layer.id,'fill-color','#7BA3C2');
+        glMap.setPaintProperty(layer.id,'fill-opacity',0.6);
+      }
+    }catch(e){}
+  }
+}
+
+function addTerrainToVectorStyle(){
+  if(!glMap) return;
+  try{
+    // إضافة مصدر التضاريس
+    if(!glMap.getSource('terrain-dem')){
+      glMap.addSource('terrain-dem',{
+        type:'raster-dem',
+        tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+        encoding:'terrarium',
+        tileSize:256,
+        maxzoom:15
+      });
+    }
+    // إيجاد أول طبقة symbol عشان نحط الـ hillshade تحتها
+    var beforeId=null;
+    var layers=glMap.getStyle().layers;
+    for(var i=0;i<layers.length;i++){
+      if(layers[i].type==='symbol'){beforeId=layers[i].id;break;}
+    }
+    // إضافة طبقة التظليل التضاريسي
+    if(!glMap.getLayer('hillshade-terrain')){
+      glMap.addLayer({
+        id:'hillshade-terrain',
+        type:'hillshade',
+        source:'terrain-dem',
+        paint:{
+          'hillshade-exaggeration':0.35,
+          'hillshade-shadow-color':'#5a3d1a',
+          'hillshade-highlight-color':'#faf0e0',
+          'hillshade-accent-color':'#4a3010'
+        }
+      }, beforeId||undefined);
+    }
+  }catch(e){}
 }
 
 function applyArabicLabels(){
