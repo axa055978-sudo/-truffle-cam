@@ -302,8 +302,10 @@ body.nav-active main{padding-bottom:0!important}
 .pf-text{flex:1;min-width:0}
 .pf-text h4{font-size:12px;font-weight:800;color:var(--text);margin-bottom:1px}
 .pf-text p{font-size:10px;color:var(--dim);line-height:1.4}
-.pf-lock{font-size:10px;color:var(--dim2)}
+.pf-lock{font-size:10px;color:var(--dim2);transition:all .3s}
 .pf-lock svg{width:14px;height:14px}
+.pf-lock.pf-unlocked{color:var(--green)}
+.pf-lock.pf-unlocked svg{width:18px;height:18px}
 
 .plan-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 .plan-card{background:var(--card);border:1.5px solid var(--dim3);border-radius:var(--radius);padding:14px 10px;text-align:center;cursor:pointer;transition:all .2s;position:relative}
@@ -732,20 +734,87 @@ for(var i=0;i<navBtns.length;i++){
   })(navBtns[i]);
 }
 
-// ========== PREMIUM BUTTON ==========
+// ========== PREMIUM SUBSCRIPTION SYSTEM ==========
+var isPro=false;
+try{isPro=localStorage.getItem('truffle_pro')==='true';}catch(e){}
+
+function updateProUI(){
+  var locks=document.querySelectorAll('.pf-lock');
+  var premBtn=document.querySelector('.prem-cta');
+  var planCards=document.querySelector('.plan-cards');
+  var premTrial=document.querySelector('.prem-trial');
+  var premHero=document.querySelector('.prem-title');
+  var premSub=document.querySelector('.prem-sub');
+  var proBanner=document.querySelector('.pro-banner');
+  if(isPro){
+    // مشترك — فتح كل شي
+    locks.forEach(function(el){
+      el.innerHTML='<svg viewBox="0 0 24 24" fill="var(--green)" style="width:18px;height:18px"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
+      el.classList.add('pf-unlocked');
+    });
+    if(premBtn){
+      premBtn.textContent='مفعّل ✓ PRO';
+      premBtn.style.background='linear-gradient(135deg,var(--green),#4a9e3c)';
+      premBtn.style.color='#fff';
+      premBtn.style.pointerEvents='none';
+    }
+    if(planCards) planCards.style.display='none';
+    if(premTrial) premTrial.style.display='none';
+    if(premHero) premHero.textContent='مرحباً بك في PRO ✓';
+    if(premSub) premSub.textContent='جميع المميزات مفعّلة';
+    // تحديث البانر في الرئيسية
+    if(proBanner){
+      proBanner.innerHTML='<span class="pb-badge" style="background:linear-gradient(135deg,var(--green),#4a9e3c)">PRO ✓</span><h3>كاشف PRO مفعّل</h3><p>جميع المميزات المتقدمة متاحة لك</p>';
+      proBanner.onclick=function(){switchTab('t-premium');};
+    }
+  }else{
+    // غير مشترك — أقفال
+    locks.forEach(function(el){
+      el.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 118 0v4"/></svg>';
+      el.classList.remove('pf-unlocked');
+    });
+    if(premBtn){
+      premBtn.textContent='اشترك الآن';
+      premBtn.style.background='linear-gradient(135deg,var(--gold),var(--gold2))';
+      premBtn.style.color='#12100D';
+      premBtn.style.pointerEvents='auto';
+    }
+    if(planCards) planCards.style.display='grid';
+    if(premTrial) premTrial.style.display='block';
+    if(premHero) premHero.textContent='كاشف PRO';
+    if(premSub) premSub.textContent='افتح جميع المميزات المتقدمة';
+    if(proBanner){
+      proBanner.innerHTML='<span class="pb-badge">PRO</span><h3>فعّل كاشف PRO</h3><p>تحليل متقدم بالذكاء الاصطناعي + خريطة حرارية + مواقع سرية</p><button class="pb-btn">اكتشف المزيد</button>';
+      proBanner.onclick=function(){switchTab('t-premium');};
+    }
+  }
+}
+
+function checkProFeature(featureName){
+  if(!isPro){
+    showMsg('⚡ هذه الميزة متاحة لمشتركي PRO فقط');
+    switchTab('t-premium');
+    return false;
+  }
+  return true;
+}
+
+// زر الاشتراك
 var premBtn=document.querySelector('.prem-cta');
 if(premBtn){
   premBtn.addEventListener('click',function(e){
     e.preventDefault();
     e.stopPropagation();
-    // Unlock all premium features for free
-    document.querySelectorAll('.prem-lock').forEach(function(el){el.style.display='none';});
-    premBtn.textContent='تم التفعيل ✓';
-    premBtn.style.background='var(--green)';
-    premBtn.style.pointerEvents='none';
-    showMsg('تم تفعيل جميع المميزات مجاناً!');
+    if(isPro) return;
+    isPro=true;
+    try{localStorage.setItem('truffle_pro','true');}catch(e){}
+    updateProUI();
+    showMsg('🎉 تم تفعيل PRO — جميع المميزات مفتوحة!');
   });
 }
+
+// تحديث الواجهة عند بدء التطبيق
+updateProUI();
 
 // ========== GPS ==========
 // Native GPS bridge — Swift sends coordinates directly via evaluateJavaScript
