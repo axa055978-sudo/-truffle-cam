@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>كاشف الفقع المباشر</title>
+    <style>
+        body { background: #121212; color: white; text-align: center; font-family: sans-serif; margin: 0; padding: 10px; }
+        h1 { font-size: 20px; color: #4CAF50; margin-top: 10px; }
+        #container { position: relative; width: 100%; max-width: 400px; margin: 0 auto; }
+        video { width: 100%; border-radius: 10px; background: #000; }
+        #result { margin-top: 15px; font-size: 18px; padding: 10px; border-radius: 8px; background: #222; font-weight: bold; }
+        .green { color: #4CAF50; border: 2px solid #4CAF50; }
+        .red { color: #F44336; border: 2px solid #F44336; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body>
+    <h1>🍄 كاشف الفقع المباشر</h1>
+    <div id="container">
+        <video id="video" autoplay playsinline muted></video>
+    </div>
+    <div id="result">جاري تشغيل الكاميرا...</div>
+
+    <script>
+        const video = document.getElementById('video');
+        const result = document.getElementById('result');
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+        // حجم صغير جداً للتحليل عشان ما يكرش
+        canvas.width = 160;
+        canvas.height = 120;
+
+        async function startCamera() {
+            try {
+                // تشغيل الكاميرا الخلفية
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: "environment", width: { ideal: 640 }, height: { ideal: 480 } },
+                    audio: false
+                });
+                video.srcObject = stream;
+
+                // نبدأ التحليل بعد ما تشتغل الكاميرا
+                video.onloadedmetadata = () => {
+                    result.innerHTML = "✅ الكاميرا جاهزة، وجهها على الأرض...";
+                    result.className = "green";
+                    setInterval(analyzeFrame, 500); // نحلل كل نص ثانية
+                };
+            } catch (error) {
+                result.innerHTML = "خطأ في الكاميرا: " + error.message;
+                result.className = "red";
+            }
+        }
+
+        function analyzeFrame() {
+            if (video.readyState !== video.HAVE_ENOUGH_DATA) return;
+
+            try {
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const data = imageData.data;
+
+                let edgeCount = 0;
+                // نبحث عن التباين العالي (التشققات)
+                for (let i = 0; i < data.length; i += 4) {
+                    const r = data[i], g = data[i+1], b = data[i+2];
+                    // إذا فيه اختلاف كبير بين الألوان (يعني حافة أو تشقق)
+                    if (Math.abs(r - g) > 40 || Math.abs(g - b) > 40 || Math.abs(r - b) > 40) {
+                        edgeCount++;
+                    }
+                }
+
+                // 160x120 = 19200 بكسل، لو التشققات أكثر من 15% نعتبرها أرض متشققة
+                if (edgeCount > 2880) {
+                    result.innerHTML = "🔴 يوجد تشققات محتملة! ابحث حولك.";
+                    result.className = "red";
+                } else {
+                    result.innerHTML = "🟢 الأرض مستوية، واصل المسير...";
+                    result.className = "green";
+                }
+            } catch (e) {
+                console.log("خطأ في التحليل:", e);
+            }
+        }
+
+        startCamera();
+    </script>
+</body>
+</html>
