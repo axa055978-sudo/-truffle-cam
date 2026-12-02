@@ -958,12 +958,7 @@ window.nativeCameraError=function(msg){
 };
 
 function startCam(){
-  // Native app: use AVCaptureSession live streaming
-  if(isNativeApp){
-    try{window.webkit.messageHandlers.nativeLiveCamera.postMessage('start');}catch(e){fallbackCam();}
-    return;
-  }
-  // Web: try getUserMedia (works on https only)
+  // Try getUserMedia first (works on localhost + https)
   if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
     var constraints={video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false};
     navigator.mediaDevices.getUserMedia(constraints).then(function(s){
