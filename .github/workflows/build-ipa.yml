@@ -35,7 +35,31 @@ jobs:
           import WebKit
           import AVFoundation
           import CoreLocation
-          import Network
+
+          // Custom URL scheme handler — pages loaded via custom scheme
+          // are treated as secure contexts by WebKit, enabling getUserMedia
+          class AppSchemeHandler: NSObject, WKURLSchemeHandler {
+            let htmlData: Data
+            init(htmlData: Data) {
+              self.htmlData = htmlData
+              super.init()
+            }
+            func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
+              let url = urlSchemeTask.request.url!
+              let response = HTTPURLResponse(
+                url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+                headerFields: [
+                  "Content-Type": "text/html; charset=utf-8",
+                  "Content-Length": "\(htmlData.count)",
+                  "Access-Control-Allow-Origin": "*"
+                ]
+              )!
+              urlSchemeTask.didReceive(response)
+              urlSchemeTask.didReceive(htmlData)
+              urlSchemeTask.didFinish()
+            }
+            func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {}
+          }
 
           class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
             WKScriptMessageHandler, UIImagePickerControllerDelegate, UINavigationControllerDelegate,
@@ -46,19 +70,23 @@ jobs:
             var locationManager: CLLocationManager!
             var pageLoaded = false
             var lastKnownLocation: CLLocation?
-
-            // Local HTTP server so getUserMedia works (localhost = secure context)
-            var httpListener: NWListener?
-            var htmlData: Data?
-            let serverPort: UInt16 = 8765
+            var schemeHandler: AppSchemeHandler?
 
             override func viewDidLoad() {
               super.viewDidLoad()
               view.backgroundColor = UIColor(red: 18/255, green: 16/255, blue: 13/255, alpha: 1)
 
+              // Load HTML data from bundle
+              guard let htmlURL = Bundle.main.url(forResource: "index", withExtension: "html"),
+                    let htmlData = try? Data(contentsOf: htmlURL) else { return }
+
               let config = WKWebViewConfiguration()
               config.allowsInlineMediaPlayback = true
               config.mediaTypesRequiringUserActionForPlayback = []
+
+              // Register custom scheme handler for secure context
+              schemeHandler = AppSchemeHandler(htmlData: htmlData)
+              config.setURLSchemeHandler(schemeHandler, forURLScheme: "truffle")
 
               let uc = config.userContentController
               uc.add(self, name: "nativeCamera")
@@ -80,16 +108,8 @@ jobs:
                 webView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
               ])
 
-              // Load HTML and start local server
-              if let htmlURL = Bundle.main.url(forResource: "index", withExtension: "html") {
-                htmlData = try? Data(contentsOf: htmlURL)
-                startLocalServer()
-                // Small delay to let server start, then load from localhost
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-                  guard let self = self else { return }
-                  self.webView.load(URLRequest(url: URL(string: "http://localhost:8765/")!))
-                }
-              }
+              // Load from custom scheme (secure context = getUserMedia works)
+              webView.load(URLRequest(url: URL(string: "truffle://app/index.html")!))
 
               locationManager = CLLocationManager()
               locationManager.delegate = self
@@ -97,49 +117,6 @@ jobs:
               locationManager.distanceFilter = kCLDistanceFilterNone
               locationManager.pausesLocationUpdatesAutomatically = false
               locationManager.requestWhenInUseAuthorization()
-            }
-
-            // MARK: - Local HTTP Server (makes getUserMedia work)
-            func startLocalServer() {
-              guard let _ = htmlData else { return }
-              let params = NWParameters.tcp
-              guard let listener = try? NWListener(using: params, on: NWEndpoint.Port(rawValue: serverPort)!) else {
-                // If port busy, fall back to file://
-                loadFromFile()
-                return
-              }
-              listener.newConnectionHandler = { [weak self] conn in
-                self?.handleConnection(conn)
-              }
-              listener.stateUpdateHandler = { [weak self] state in
-                if case .failed = state {
-                  DispatchQueue.main.async { self?.loadFromFile() }
-                }
-              }
-              listener.start(queue: .global(qos: .userInteractive))
-              httpListener = listener
-            }
-
-            func handleConnection(_ conn: NWConnection) {
-              conn.start(queue: .global(qos: .userInteractive))
-              conn.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, _, _ in
-                guard let self = self, let html = self.htmlData else {
-                  conn.cancel()
-                  return
-                }
-                let header = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(html.count)\r\nConnection: close\r\nCache-Control: no-cache\r\n\r\n"
-                var response = header.data(using: .utf8)!
-                response.append(html)
-                conn.send(content: response, completion: .contentProcessed { _ in
-                  conn.cancel()
-                })
-              }
-            }
-
-            func loadFromFile() {
-              if let htmlURL = Bundle.main.url(forResource: "index", withExtension: "html") {
-                webView.loadFileURL(htmlURL, allowingReadAccessTo: htmlURL.deletingLastPathComponent())
-              }
             }
 
             // MARK: - WKNavigationDelegate
@@ -155,16 +132,9 @@ jobs:
             }
 
             func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-              // If localhost failed, retry once then fall back to file://
-              if webView.url?.host == "localhost" {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                  guard let self = self else { return }
-                  if self.httpListener?.state == .ready {
-                    self.webView.load(URLRequest(url: URL(string: "http://localhost:8765/")!))
-                  } else {
-                    self.loadFromFile()
-                  }
-                }
+              // Fallback to file:// if custom scheme fails
+              if let htmlURL = Bundle.main.url(forResource: "index", withExtension: "html") {
+                webView.loadFileURL(htmlURL, allowingReadAccessTo: htmlURL.deletingLastPathComponent())
               }
             }
 
@@ -308,9 +278,9 @@ jobs:
             <key>CFBundleIdentifier</key>
             <string>com.truffle.detector</string>
             <key>CFBundleVersion</key>
-            <string>13</string>
+            <string>14</string>
             <key>CFBundleShortVersionString</key>
-            <string>2.7</string>
+            <string>2.8</string>
             <key>CFBundlePackageType</key>
             <string>APPL</string>
             <key>CFBundleExecutable</key>
@@ -333,8 +303,8 @@ jobs:
             <string>اختيار صور من المعرض للتحليل</string>
             <key>NSAppTransportSecurity</key>
             <dict>
-              <key>NSAllowsLocalNetworking</key>
-              <true/>
+              <key>NSAllowsArbitraryLoads</key>
+              <false/>
             </dict>
             <key>ITSAppUsesNonExemptEncryption</key>
             <false/>
