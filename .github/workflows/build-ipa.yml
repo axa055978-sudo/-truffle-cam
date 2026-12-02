@@ -45,8 +45,6 @@ jobs:
             var locationManager: CLLocationManager!
             var pageLoaded = false
             var lastKnownLocation: CLLocation?
-            var viewHasAppeared = false
-            var pendingCameraOpen = false
 
             override func viewDidLoad() {
               super.viewDidLoad()
@@ -80,19 +78,12 @@ jobs:
                 webView.loadFileURL(htmlURL, allowingReadAccessTo: htmlURL.deletingLastPathComponent())
               }
 
-              // Setup location manager
               locationManager = CLLocationManager()
               locationManager.delegate = self
               locationManager.desiredAccuracy = kCLLocationAccuracyBest
               locationManager.distanceFilter = kCLDistanceFilterNone
               locationManager.pausesLocationUpdatesAutomatically = false
               locationManager.requestWhenInUseAuthorization()
-
-            }
-
-            override func viewDidAppear(_ animated: Bool) {
-              super.viewDidAppear(animated)
-              viewHasAppeared = true
             }
 
             // MARK: - CLLocationManagerDelegate
@@ -110,10 +101,9 @@ jobs:
             }
 
             func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-              // Log GPS errors to JS console for debugging
               if pageLoaded {
                 let msg = error.localizedDescription.replacingOccurrences(of: "'", with: "\\'")
-                webView.evaluateJavaScript("console.log('Native GPS error: \(msg)');", completionHandler: nil)
+                webView.evaluateJavaScript("console.log('GPS error: \(msg)');", completionHandler: nil)
               }
             }
 
@@ -127,14 +117,12 @@ jobs:
               webView.evaluateJavaScript(js, completionHandler: nil)
             }
 
-            // MARK: - WKNavigationDelegate (page load complete)
+            // MARK: - WKNavigationDelegate
             func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
               pageLoaded = true
-              // Send cached location immediately now that JS is ready
               if let loc = lastKnownLocation {
                 sendLocationToJS(loc)
               }
-              // Safety: ensure location updates are running
               let status = locationManager.authorizationStatus
               if status == .authorizedWhenInUse || status == .authorizedAlways {
                 locationManager.startUpdatingLocation()
@@ -145,7 +133,7 @@ jobs:
             override var preferredStatusBarStyle: UIStatusBarStyle { return .lightContent }
             override var prefersHomeIndicatorAutoHidden: Bool { return true }
 
-            // MARK: - WKUIDelegate (camera + geolocation permission grant)
+            // MARK: - WKUIDelegate
             func webView(_ webView: WKWebView,
               requestMediaCapturePermissionFor origin: WKSecurityOrigin,
               initiatedByFrame frame: WKFrameInfo,
@@ -161,11 +149,10 @@ jobs:
               decisionHandler(.grant)
             }
 
-            // MARK: - WKScriptMessageHandler (native camera bridge)
+            // MARK: - Camera Bridge (SIMPLIFIED — zero delays, zero retries)
             func userContentController(_ userContentController: WKUserContentController,
               didReceive message: WKScriptMessage) {
               if message.name == "nativeCamera" {
-                // Handle all camera messages: open, scan, capture
                 openCamera()
               } else if message.name == "nativeGallery" {
                 openGallery()
@@ -173,78 +160,48 @@ jobs:
             }
 
             func openCamera() {
-              guard viewHasAppeared, self.view.window != nil else {
-                pendingCameraOpen = true
-                return
-              }
-              let status = AVCaptureDevice.authorizationStatus(for: .video)
-              if status == .authorized {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-                  self?.showCameraPicker()
-                }
-              } else if status == .notDetermined {
-                AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
-                  DispatchQueue.main.async {
-                    if granted {
-                      DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                        self?.showCameraPicker()
-                      }
-                    } else {
-                      self?.sendErrorToJS("تم رفض إذن الكاميرا")
-                    }
+              guard !isPickerShowing else { return }
+              // requestAccess handles all states:
+              // .authorized → calls handler immediately with true
+              // .notDetermined → shows dialog, calls handler after user response
+              // .denied/.restricted → calls handler immediately with false
+              AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
+                DispatchQueue.main.async {
+                  guard let self = self else { return }
+                  if granted {
+                    self.showPicker(source: .camera)
+                  } else {
+                    self.sendErrorToJS("الكاميرا غير متاحة - فعل الإذن من الإعدادات")
                   }
                 }
-              } else {
-                sendErrorToJS("الكاميرا غير متاحة - فعل الإذن من الإعدادات")
-              }
-            }
-
-            func showCameraPicker() {
-              guard !isPickerShowing else { return }
-              guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
-                sendErrorToJS("الكاميرا غير متاحة على هذا الجهاز")
-                return
-              }
-              guard viewHasAppeared, self.view.window != nil else {
-                pendingCameraOpen = true
-                return
-              }
-              if self.presentedViewController != nil {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
-                  guard let self = self, self.presentedViewController == nil else { return }
-                  self.showCameraPicker()
-                }
-                return
-              }
-              isPickerShowing = true
-              let picker = UIImagePickerController()
-              picker.sourceType = .camera
-              picker.cameraDevice = .rear
-              picker.delegate = self
-              picker.modalPresentationStyle = .fullScreen
-              DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-                guard let self = self, self.isPickerShowing else { return }
-                guard self.presentedViewController == nil else {
-                  self.isPickerShowing = false
-                  return
-                }
-                self.present(picker, animated: true, completion: nil)
               }
             }
 
             func openGallery() {
               guard !isPickerShowing else { return }
-              guard self.view.window != nil else { return }
-              guard self.presentedViewController == nil else { return }
+              showPicker(source: .photoLibrary)
+            }
+
+            func showPicker(source: UIImagePickerController.SourceType) {
+              guard !isPickerShowing else { return }
+              guard UIImagePickerController.isSourceTypeAvailable(source) else {
+                sendErrorToJS(source == .camera ? "الكاميرا غير متاحة" : "المعرض غير متاح")
+                return
+              }
+              // If another modal is somehow showing, dismiss it first
+              if self.presentedViewController != nil {
+                self.dismiss(animated: false) { [weak self] in
+                  self?.showPicker(source: source)
+                }
+                return
+              }
               isPickerShowing = true
               let picker = UIImagePickerController()
-              picker.sourceType = .photoLibrary
+              picker.sourceType = source
+              if source == .camera { picker.cameraDevice = .rear }
               picker.delegate = self
               picker.modalPresentationStyle = .fullScreen
-              DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-                guard let self = self, self.isPickerShowing else { return }
-                self.present(picker, animated: true, completion: nil)
-              }
+              self.present(picker, animated: true, completion: nil)
             }
 
             // MARK: - UIImagePickerControllerDelegate
@@ -258,7 +215,6 @@ jobs:
                 return
               }
 
-              // Resize for analysis (max 960px to keep base64 small)
               let maxW: CGFloat = 960
               var targetSize = image.size
               if targetSize.width > maxW {
@@ -286,7 +242,6 @@ jobs:
             func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
               picker.dismiss(animated: true) { [weak self] in
                 self?.isPickerShowing = false
-                // Tell JS to re-show the tap-to-open button
                 self?.webView.evaluateJavaScript(
                   "var fb=document.getElementById('cam-fb');if(fb){fb.style.display='flex';fb.onclick=function(){fb.onclick=null;fb.style.display='none';try{window.webkit.messageHandlers.nativeCamera.postMessage('open')}catch(e){fb.style.display='flex'}}}",
                   completionHandler: nil)
@@ -315,9 +270,9 @@ jobs:
             <key>CFBundleIdentifier</key>
             <string>com.truffle.detector</string>
             <key>CFBundleVersion</key>
-            <string>8</string>
+            <string>9</string>
             <key>CFBundleShortVersionString</key>
-            <string>2.4</string>
+            <string>2.5</string>
             <key>CFBundlePackageType</key>
             <string>APPL</string>
             <key>CFBundleExecutable</key>
