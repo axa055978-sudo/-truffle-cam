@@ -958,6 +958,9 @@ window.nativeCameraError=function(msg){
 };
 
 function startCam(){
+  var dbg='URL: '+location.protocol+'//'+location.host+'\n';
+  dbg+='mediaDevices: '+(navigator.mediaDevices?'YES':'NO')+'\n';
+  dbg+='getUserMedia: '+((navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)?'YES':'NO');
   // Try getUserMedia first (works on localhost + https)
   if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
     var constraints={video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false};
@@ -972,17 +975,19 @@ function startCam(){
           stream=s;vid.srcObject=s;vid.play();camOK=true;
           document.getElementById('cam-fb').style.display='none';
           vid.style.display='block';resPanel.style.display='block';
-        }).catch(function(){fallbackCam();});
-      }else{fallbackCam();}
+        }).catch(function(e2){fallbackCam(dbg+'\nError1: '+err.name+': '+err.message+'\nError2: '+e2.name+': '+e2.message);});
+      }else{fallbackCam(dbg+'\nError: '+err.name+': '+err.message);}
     });
     return;
   }
-  fallbackCam();
+  fallbackCam(dbg);
 }
-function fallbackCam(){
+function fallbackCam(debugInfo){
   vid.style.display='none';camOK=true;resPanel.style.display='block';
   var fb=document.getElementById('cam-fb');fb.style.display='flex';
-  document.getElementById('cam-fb-msg').innerHTML='الكاميرا غير متاحة<br>اضغط لاختيار صورة من المعرض';
+  var msg='الكاميرا غير متاحة<br>اضغط لاختيار صورة من المعرض';
+  if(debugInfo){msg+='<br><br><div style="font-size:10px;color:#ff9;text-align:left;direction:ltr;padding:8px;background:rgba(0,0,0,0.5);border-radius:6px;word-break:break-all">'+debugInfo.replace(/\n/g,'<br>')+'</div>';}
+  document.getElementById('cam-fb-msg').innerHTML=msg;
 }
 
 document.getElementById('f-input').addEventListener('change',function(e){
