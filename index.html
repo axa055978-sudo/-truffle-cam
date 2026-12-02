@@ -933,17 +933,43 @@ window.nativeCameraError=function(msg){
 };
 
 function startCam(){
-  // Native app mode — open camera via Swift bridge
+  // Step 1: ALWAYS try getUserMedia first (automatic live camera)
+  // Works in WKWebView iOS 15+ because we have requestMediaCapturePermissionFor delegate
+  if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+    var constraints={video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false};
+    navigator.mediaDevices.getUserMedia(constraints).then(function(s){
+      stream=s;vid.srcObject=s;vid.play();camOK=true;camRetries=0;
+      document.getElementById('cam-fb').style.display='none';
+      vid.style.display='block';resPanel.style.display='block';
+    }).catch(function(err){
+      // Retry with simple constraints
+      if(camRetries<1){
+        camRetries++;
+        navigator.mediaDevices.getUserMedia({video:true,audio:false}).then(function(s){
+          stream=s;vid.srcObject=s;vid.play();camOK=true;
+          document.getElementById('cam-fb').style.display='none';
+          vid.style.display='block';resPanel.style.display='block';
+        }).catch(function(){
+          // getUserMedia failed completely — use fallback
+          fallbackCam();
+        });
+      }else{
+        fallbackCam();
+      }
+    });
+    return;
+  }
+  // No getUserMedia support at all
+  fallbackCam();
+}
+function fallbackCam(){
+  vid.style.display='none';
+  camOK=true;
+  resPanel.style.display='block';
+  var fb=document.getElementById('cam-fb');
+  fb.style.display='flex';
+  // Try native bridge if available
   if(isNativeApp){
-    vid.style.display='none';
-    document.getElementById('btn-native-cam').style.display='none';
-    document.getElementById('btn-native-gal').style.display='none';
-    document.getElementById('btn-web-gal').style.display='none';
-    camOK=true;
-    resPanel.style.display='block';
-    // Show tap-to-open camera area (full screen, one tap)
-    var fb=document.getElementById('cam-fb');
-    fb.style.display='flex';
     document.getElementById('cam-fb-msg').innerHTML='<div style="font-size:50px;margin-bottom:12px;opacity:.7">📸</div><div style="font-size:16px;font-weight:700;color:var(--gold)">اضغط لفتح الكاميرا</div>';
     fb.onclick=function(){
       fb.onclick=null;
@@ -952,50 +978,9 @@ function startCam(){
         fb.style.display='flex';
       }
     };
-    return;
+  }else{
+    document.getElementById('cam-fb-msg').innerHTML='الكاميرا غير متاحة<br>اضغط لاختيار صورة من المعرض';
   }
-  // iOS WebView with non-HTTP scheme (file://, app://, etc.) — auto-trigger camera
-  if(isIOS&&isNonHTTP){
-    document.getElementById('cam-fb').style.display='none';
-    vid.style.display='none';
-    document.getElementById('btn-web-gal').style.display='none';
-    camOK=true;
-    resPanel.style.display='block';
-    // Try auto-trigger file input with camera
-    setTimeout(function(){
-      try{document.getElementById('f-cam-input').click();}catch(e){}
-      // Show fallback button in case auto-trigger is blocked
-      setTimeout(function(){
-        document.getElementById('cam-fb').style.display='flex';
-        document.getElementById('cam-fb-msg').innerHTML='اضغط لفتح الكاميرا';
-        document.getElementById('btn-ios-cam').style.display='block';
-      },500);
-    },800);
-    return;
-  }
-  // Web mode — try getUserMedia
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-    document.getElementById('cam-fb').style.display='flex';vid.style.display='none';return;
-  }
-  var constraints={video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false};
-  navigator.mediaDevices.getUserMedia(constraints).then(function(s){
-    stream=s;vid.srcObject=s;vid.play();camOK=true;camRetries=0;
-    document.getElementById('cam-fb').style.display='none';
-    vid.style.display='block';resPanel.style.display='block';
-  }).catch(function(err){
-    if(camRetries<2){
-      camRetries++;
-      navigator.mediaDevices.getUserMedia({video:true,audio:false}).then(function(s){
-        stream=s;vid.srcObject=s;vid.play();camOK=true;
-        document.getElementById('cam-fb').style.display='none';
-        vid.style.display='block';resPanel.style.display='block';
-      }).catch(function(){
-        document.getElementById('cam-fb').style.display='flex';vid.style.display='none';
-      });
-    }else{
-      document.getElementById('cam-fb').style.display='flex';vid.style.display='none';
-    }
-  });
 }
 
 document.getElementById('f-input').addEventListener('change',function(e){
