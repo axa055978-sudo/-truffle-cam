@@ -38,13 +38,19 @@ jobs:
 
           class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
             WKScriptMessageHandler, UIImagePickerControllerDelegate, UINavigationControllerDelegate,
-            CLLocationManagerDelegate {
+            CLLocationManagerDelegate, AVCaptureVideoDataOutputSampleBufferDelegate {
 
             var webView: WKWebView!
             var isPickerShowing = false
             var locationManager: CLLocationManager!
             var pageLoaded = false
             var lastKnownLocation: CLLocation?
+
+            // Live camera (AVCaptureSession)
+            var captureSession: AVCaptureSession?
+            var isStreaming = false
+            var lastFrameTime: CFTimeInterval = 0
+            private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
 
             override func viewDidLoad() {
               super.viewDidLoad()
@@ -55,6 +61,7 @@ jobs:
               config.mediaTypesRequiringUserActionForPlayback = []
 
               let uc = config.userContentController
+              uc.add(self, name: "nativeLiveCamera")
               uc.add(self, name: "nativeCamera")
               uc.add(self, name: "nativeGallery")
 
@@ -149,56 +156,139 @@ jobs:
               decisionHandler(.grant)
             }
 
-            // MARK: - Camera Bridge (SIMPLIFIED — zero delays, zero retries)
+            // MARK: - Message Handlers
             func userContentController(_ userContentController: WKUserContentController,
               didReceive message: WKScriptMessage) {
-              if message.name == "nativeCamera" {
-                openCamera()
+              if message.name == "nativeLiveCamera" {
+                if let cmd = message.body as? String {
+                  if cmd == "start" { startLiveCamera() }
+                  else if cmd == "stop" { stopLiveCamera() }
+                }
+              } else if message.name == "nativeCamera" {
+                openGallery()
               } else if message.name == "nativeGallery" {
                 openGallery()
               }
             }
 
-            func openCamera() {
-              guard !isPickerShowing else { return }
-              // requestAccess handles all states:
-              // .authorized → calls handler immediately with true
-              // .notDetermined → shows dialog, calls handler after user response
-              // .denied/.restricted → calls handler immediately with false
+            // MARK: - AVCaptureSession Live Camera
+            func startLiveCamera() {
+              guard !isStreaming else { return }
               AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
                 DispatchQueue.main.async {
                   guard let self = self else { return }
                   if granted {
-                    self.showPicker(source: .camera)
+                    self.setupCaptureSession()
                   } else {
-                    self.sendErrorToJS("الكاميرا غير متاحة - فعل الإذن من الإعدادات")
+                    self.webView.evaluateJavaScript(
+                      "if(window.nativeCameraError)window.nativeCameraError('الكاميرا غير متاحة - فعل الإذن من الإعدادات');",
+                      completionHandler: nil)
                   }
                 }
               }
             }
 
-            func openGallery() {
-              guard !isPickerShowing else { return }
-              showPicker(source: .photoLibrary)
-            }
+            func setupCaptureSession() {
+              let session = AVCaptureSession()
+              session.sessionPreset = .medium
 
-            func showPicker(source: UIImagePickerController.SourceType) {
-              guard !isPickerShowing else { return }
-              guard UIImagePickerController.isSourceTypeAvailable(source) else {
-                sendErrorToJS(source == .camera ? "الكاميرا غير متاحة" : "المعرض غير متاح")
+              guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
+                    let input = try? AVCaptureDeviceInput(device: device) else {
+                webView.evaluateJavaScript(
+                  "if(window.nativeCameraError)window.nativeCameraError('الكاميرا غير متاحة');",
+                  completionHandler: nil)
                 return
               }
-              // If another modal is somehow showing, dismiss it first
+
+              if session.canAddInput(input) { session.addInput(input) }
+
+              let output = AVCaptureVideoDataOutput()
+              output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+              output.alwaysDiscardsLateVideoFrames = true
+              let queue = DispatchQueue(label: "camera.frame", qos: .userInteractive)
+              output.setSampleBufferDelegate(self, queue: queue)
+
+              if session.canAddOutput(output) { session.addOutput(output) }
+
+              // Set portrait orientation
+              if let connection = output.connection(with: .video) {
+                if connection.isVideoOrientationSupported {
+                  connection.videoOrientation = .portrait
+                }
+              }
+
+              captureSession = session
+              isStreaming = true
+
+              DispatchQueue.global(qos: .userInitiated).async {
+                session.startRunning()
+              }
+
+              webView.evaluateJavaScript(
+                "if(window.nativeCameraReady)window.nativeCameraReady();",
+                completionHandler: nil)
+            }
+
+            func stopLiveCamera() {
+              isStreaming = false
+              captureSession?.stopRunning()
+              captureSession = nil
+            }
+
+            // MARK: - AVCaptureVideoDataOutputSampleBufferDelegate
+            func captureOutput(_ output: AVCaptureOutput,
+              didOutput sampleBuffer: CMSampleBuffer,
+              from connection: AVCaptureConnection) {
+              guard isStreaming, pageLoaded else { return }
+
+              // Throttle to ~2.5 FPS
+              let now = CACurrentMediaTime()
+              guard now - lastFrameTime >= 0.4 else { return }
+              lastFrameTime = now
+
+              autoreleasepool {
+                guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+
+                let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
+                guard let cgImage = ciContext.createCGImage(ciImage, from: ciImage.extent) else { return }
+
+                let uiImage = UIImage(cgImage: cgImage)
+
+                // Resize to 480x360
+                let targetSize = CGSize(width: 480, height: 360)
+                let renderer = UIGraphicsImageRenderer(size: targetSize)
+                let resized = renderer.image { _ in
+                  uiImage.draw(in: CGRect(origin: .zero, size: targetSize))
+                }
+
+                guard let jpegData = resized.jpegData(compressionQuality: 0.5) else { return }
+                let b64 = jpegData.base64EncodedString()
+
+                DispatchQueue.main.async { [weak self] in
+                  guard let self = self, self.isStreaming else { return }
+                  self.webView.evaluateJavaScript(
+                    "if(window.nativeCameraFrame)window.nativeCameraFrame('data:image/jpeg;base64,\(b64)');",
+                    completionHandler: nil)
+                }
+              }
+            }
+
+            // MARK: - Gallery (UIImagePickerController — photo library only)
+            func openGallery() {
+              guard !isPickerShowing else { return }
+              guard UIImagePickerController.isSourceTypeAvailable(.photoLibrary) else {
+                sendErrorToJS("المعرض غير متاح")
+                return
+              }
               if self.presentedViewController != nil {
                 self.dismiss(animated: false) { [weak self] in
-                  self?.showPicker(source: source)
+                  self?.openGallery()
                 }
                 return
               }
               isPickerShowing = true
               let picker = UIImagePickerController()
-              picker.sourceType = source
-              if source == .camera { picker.cameraDevice = .rear }
+              picker.sourceType = .photoLibrary
               picker.delegate = self
               picker.modalPresentationStyle = .fullScreen
               self.present(picker, animated: true, completion: nil)
@@ -242,14 +332,11 @@ jobs:
             func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
               picker.dismiss(animated: true) { [weak self] in
                 self?.isPickerShowing = false
-                self?.webView.evaluateJavaScript(
-                  "var fb=document.getElementById('cam-fb');if(fb){fb.style.display='flex';fb.onclick=function(){fb.onclick=null;fb.style.display='none';try{window.webkit.messageHandlers.nativeCamera.postMessage('open')}catch(e){fb.style.display='flex'}}}",
-                  completionHandler: nil)
               }
             }
 
             func sendErrorToJS(_ msg: String) {
-              let js = "window.nativeCameraError('\(msg)');"
+              let js = "if(window.nativeCameraError)window.nativeCameraError('\(msg)');"
               webView.evaluateJavaScript(js, completionHandler: nil)
             }
           }
@@ -270,9 +357,9 @@ jobs:
             <key>CFBundleIdentifier</key>
             <string>com.truffle.detector</string>
             <key>CFBundleVersion</key>
-            <string>11</string>
+            <string>12</string>
             <key>CFBundleShortVersionString</key>
-            <string>2.5</string>
+            <string>2.6</string>
             <key>CFBundlePackageType</key>
             <string>APPL</string>
             <key>CFBundleExecutable</key>

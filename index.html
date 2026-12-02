@@ -1,90 +1,2371 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>كاشف الفقع المباشر</title>
-    <style>
-        body { background: #121212; color: white; text-align: center; font-family: sans-serif; margin: 0; padding: 10px; }
-        h1 { font-size: 20px; color: #4CAF50; margin-top: 10px; }
-        #container { position: relative; width: 100%; max-width: 400px; margin: 0 auto; }
-        video { width: 100%; border-radius: 10px; background: #000; }
-        #result { margin-top: 15px; font-size: 18px; padding: 10px; border-radius: 8px; background: #222; font-weight: bold; }
-        .green { color: #4CAF50; border: 2px solid #4CAF50; }
-        .red { color: #F44336; border: 2px solid #F44336; animation: pulse 1s infinite; }
-        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="كاشف الفقع">
+<meta name="theme-color" content="#12100D">
+<title>كاشف الفقع الذكي</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css"/>
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<style>
+:root{
+  --bg:#12100D;--surface:#1A1712;--card:#221E17;--card2:#2B261D;--card3:#342E24;
+  --gold:#C8956A;--gold2:#A67A52;--gold3:#7A5A3A;--brown:#5C3D1E;
+  --green:#7AB356;--green-bg:rgba(122,179,86,.10);--green2:#5E9640;
+  --amber:#C8A65A;--amber-bg:rgba(200,166,90,.10);
+  --red:#C45A3C;--red-bg:rgba(196,90,60,.10);
+  --blue:#6B9EB8;--blue2:#4A80A0;
+  --cyan:#5AADA0;
+  --text:#F5EFE6;--text2:#E0D6C8;--dim:#B8A68E;--dim2:#8C7A62;--dim3:rgba(140,122,98,.15);
+  --accent:#D4B896;--accent2:#A68B6B;
+  --radius:16px;--radius2:22px;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bot:env(safe-area-inset-bottom,0px);
+  --shadow:0 4px 20px rgba(0,0,0,.35);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,sans-serif;overflow:hidden;height:100%;display:flex;flex-direction:column;user-select:none;position:fixed;top:0;left:0;right:0;bottom:0}
+
+/* ===== HEADER ===== */
+header{padding:calc(var(--safe-top) + 10px) 16px 10px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;background:linear-gradient(180deg,var(--surface) 60%,transparent);z-index:10;position:relative}
+header h1{font-size:16px;color:var(--text);display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:-.3px}
+.app-logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(145deg,var(--gold),var(--brown));display:flex;align-items:center;justify-content:center;box-shadow:0 3px 14px rgba(200,149,106,.35),inset 0 1px 0 rgba(255,255,255,.12);border:1px solid rgba(200,149,106,.2)}
+.app-logo svg{width:22px;height:22px}
+.hdr-brand{display:flex;flex-direction:column;line-height:1.2}
+.hdr-brand .hdr-name{color:var(--gold);font-size:15px;font-weight:800}
+.hdr-brand .hdr-sub{color:var(--dim);font-size:9px;font-weight:500;letter-spacing:.5px}
+#gps-badge{font-size:9px;color:var(--green);background:var(--green-bg);padding:4px 8px;border-radius:10px;display:none;font-weight:600;letter-spacing:-.2px;border:1px solid rgba(98,168,66,.2)}
+
+/* ===== MAIN ===== */
+main{flex:1;overflow:hidden;position:relative}
+.tab-sec{position:absolute;inset:0;overflow-y:auto;padding:0;opacity:0;pointer-events:none;transition:opacity .25s ease;-webkit-overflow-scrolling:touch}
+.tab-sec.active{opacity:1;pointer-events:auto}
+
+/* ===== NAV BAR ===== */
+nav#main-nav{flex-shrink:0;display:flex;background:var(--surface);border-top:1px solid var(--dim3);padding:2px 4px calc(var(--safe-bot) + 2px)}
+nav button{flex:1;background:none;border:none;color:var(--dim2);font-size:8px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0 4px;cursor:pointer;transition:color .2s;font-weight:700;-webkit-tap-highlight-color:transparent;touch-action:manipulation;position:relative;letter-spacing:-.2px}
+nav button.on{color:var(--gold)}
+nav button.on::after{content:'';position:absolute;top:-1px;left:20%;right:20%;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);border-radius:0 0 2px 2px}
+nav button .ni{width:20px;height:20px;display:block;margin:0 auto}
+nav button .ni svg{width:100%;height:100%}
+
+/* ===== DETECTOR TAB ===== */
+#t-detect{display:flex;flex-direction:column;height:100%}
+#cam-wrap{flex:1;position:relative;background:#000;overflow:hidden}
+#cam-wrap video{width:100%;height:100%;object-fit:cover}
+#cam-wrap #live-cam{width:100%;height:100%;display:none}
+#cam-wrap canvas{display:none}
+
+#scan-fx{position:absolute;inset:0;pointer-events:none;z-index:2}
+#scan-beam{position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:0}
+.scanning #scan-beam{animation:beamDown 2s linear infinite;opacity:1}
+@keyframes beamDown{0%{top:0;opacity:.7}100%{top:100%;opacity:0}}
+
+#res-panel{position:absolute;top:10px;left:10px;right:10px;z-index:5;background:rgba(13,11,9,.88);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:var(--radius);padding:12px 14px;display:none;border:1.5px solid var(--dim3);transition:border-color .3s;box-shadow:var(--shadow)}
+#res-panel.lv-high{border-color:var(--green)}
+#res-panel.lv-mid{border-color:var(--amber)}
+#res-panel.lv-low{border-color:var(--red)}
+.res-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+#res-pct{font-size:32px;font-weight:800;letter-spacing:-1.5px;font-variant-numeric:tabular-nums}
+#res-tag{font-size:11px;padding:4px 12px;border-radius:10px;font-weight:700}
+#res-reason{font-size:10px;color:var(--dim);margin-bottom:8px;line-height:1.5;display:none}
+.res-bars{display:flex;gap:6px}
+.rb{flex:1;text-align:center}
+.rb .rb-l{font-size:8px;color:var(--dim);margin-bottom:3px;font-weight:700;text-transform:uppercase;letter-spacing:.3px}
+.rb .rb-t{height:4px;background:var(--dim3);border-radius:2px;overflow:hidden}
+.rb .rb-f{height:100%;border-radius:2px;transition:width .4s ease-out}
+.rb .rb-v{font-size:9px;color:var(--dim);margin-top:2px;font-variant-numeric:tabular-nums}
+
+#toast{position:absolute;bottom:100px;left:50%;transform:translateX(-50%) translateY(80px);z-index:9;background:var(--green);color:#fff;font-weight:700;font-size:13px;padding:10px 24px;border-radius:24px;opacity:0;transition:all .35s cubic-bezier(.4,0,.2,1);white-space:nowrap;pointer-events:none;box-shadow:0 4px 24px rgba(0,0,0,.5)}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+
+#cam-ctrl{position:absolute;bottom:0;left:0;right:0;z-index:5;padding:14px 20px 18px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(transparent,rgba(0,0,0,.9))}
+.cb{width:46px;height:46px;border-radius:50%;border:none;background:rgba(255,255,255,.08);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:transform .15s,background .2s}
+.cb:active{transform:scale(.88)}
+#btn-scan{width:64px;height:64px;border-radius:50%;border:3px solid var(--gold);background:rgba(196,149,74,.08);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:22px;transition:all .2s}
+#btn-scan.on{background:rgba(196,149,74,.3);box-shadow:0 0 0 0 rgba(196,149,74,.4);animation:scanPulse 1.5s infinite}
+@keyframes scanPulse{0%,100%{box-shadow:0 0 0 0 rgba(196,149,74,.4)}50%{box-shadow:0 0 0 10px rgba(196,149,74,0)}}
+@keyframes pulse-btn{0%,100%{transform:scale(1);box-shadow:0 6px 24px rgba(196,149,74,.4)}50%{transform:scale(1.05);box-shadow:0 8px 32px rgba(196,149,74,.6)}}
+
+#cam-fb{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--card);z-index:3}
+#cam-fb .fb-ico{font-size:48px;margin-bottom:10px}
+#cam-fb span{color:var(--text2);font-size:16px;font-weight:600;text-align:center;padding:0 20px;line-height:1.6}
+#cam-fb input{display:none}
+#cam-fb .fb-btn{margin-top:16px;padding:12px 28px;border:none;border-radius:var(--radius2);background:linear-gradient(135deg,var(--gold),var(--brown));color:#fff;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 4px 16px rgba(196,149,74,.3)}
+
+/* ===== HISTORY TAB ===== */
+#t-hist{padding:14px 16px}
+.sec-hdr{font-size:15px;color:var(--gold);font-weight:800;margin-bottom:12px;display:flex;align-items:center;gap:6px;letter-spacing:-.3px;padding-right:10px;border-right:3px solid var(--gold)}
+#hist-box{display:flex;flex-direction:column;gap:6px}
+.hi{background:var(--card);border-radius:var(--radius);padding:12px;display:flex;gap:12px;align-items:center;border:1px solid var(--dim3);transition:background .15s}
+.hi:active{background:var(--card2)}
+.hi-img{width:50px;height:50px;border-radius:10px;object-fit:cover;background:#1A1715;flex-shrink:0}
+.hi-img-ph{width:50px;height:50px;border-radius:10px;background:var(--card2);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.hi-body{flex:1;min-width:0}
+.hi-row1{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px}
+.hi-pct{font-weight:800;font-size:16px;font-variant-numeric:tabular-nums}
+.hi-date{font-size:9px;color:var(--dim);font-weight:500}
+.hi-loc{font-size:10px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hi-del{background:none;border:none;color:var(--red);font-size:14px;padding:6px;cursor:pointer;flex-shrink:0;opacity:.6}
+.empty-st{text-align:center;padding:50px 20px;color:var(--dim)}
+.empty-st .es-ico{font-size:44px;margin-bottom:8px}
+.empty-st p{font-size:13px;line-height:1.6}
+.clear-btn{display:block;margin:12px auto 0;background:none;border:1px solid var(--dim3);color:var(--dim);padding:8px 20px;border-radius:var(--radius2);font-size:12px;cursor:pointer;transition:all .2s}
+.clear-btn:active{background:var(--red-bg);border-color:var(--red);color:var(--red)}
+
+/* ===== MAP TAB ===== */
+#t-map{padding:0;display:flex;flex-direction:column;height:100%}
+
+/* Nav HUD — Google Maps style bottom panel */
+#nav-panel{position:fixed;bottom:0;left:0;right:0;z-index:2000;transform:translateY(100%);transition:transform .35s cubic-bezier(.4,0,.2,1);direction:rtl;pointer-events:none}
+#nav-panel.active{transform:translateY(0)}
+#nav-panel *{pointer-events:auto}
+.nav-hud{background:linear-gradient(180deg,rgba(13,11,9,.97),rgba(13,11,9,.99));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding:14px 16px calc(var(--safe-bot) + 14px);border-top:1px solid var(--dim3)}
+.nav-top-row{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.nav-speed-circle{width:62px;height:62px;border-radius:50%;background:var(--card2);border:2.5px solid var(--gold);display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0}
+.nav-speed-val{font-size:24px;font-weight:900;color:var(--text);line-height:1;font-variant-numeric:tabular-nums}
+.nav-speed-unit{font-size:7px;color:var(--dim);font-weight:700;letter-spacing:.5px;margin-top:1px}
+.nav-dest-info{flex:1;min-width:0}
+.nav-dest{font-size:15px;font-weight:800;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav-region{font-size:11px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav-close{background:var(--red);border:none;color:#fff;width:34px;height:34px;border-radius:50%;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.nav-compass-row{display:flex;flex-direction:column;align-items:center;padding:8px 0 12px;gap:6px}
+.nav-compass-wrap{position:relative;display:flex;align-items:center;justify-content:center}
+.nav-compass-wrap svg{transition:transform .3s ease-out}
+.nav-compass-dist{position:absolute;bottom:-2px;background:var(--card2);color:var(--gold);font-size:11px;font-weight:800;padding:2px 10px;border-radius:8px;border:1px solid var(--dim3)}
+.nav-compass-hint{font-size:10px;color:var(--dim);text-align:center}
+.nav-stats-row{display:flex;gap:0;background:var(--card);border-radius:12px;overflow:hidden}
+.nav-stat{flex:1;text-align:center;padding:8px 4px;position:relative}
+.nav-stat+.nav-stat::before{content:'';position:absolute;left:0;top:20%;height:60%;width:1px;background:var(--dim3)}
+.nav-stat-val{font-size:18px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
+.nav-stat-label{font-size:8px;color:var(--dim);font-weight:600;letter-spacing:.3px;margin-top:2px}
+/* Navigation mode — hide clutter, full map */
+#map-view.nav-mode .coord-search,
+#map-view.nav-mode .map-layer-btn,
+#map-view.nav-mode .map-track-btn,
+#map-view.nav-mode .map-info-bar,
+#map-view.nav-mode .map-legend{display:none!important}
+#map-view.nav-mode .map-compass{top:16px}
+/* Hide tab bar in navigation mode so nav panel shows fully */
+body.nav-active #main-nav{display:none!important}
+body.nav-active main{padding-bottom:0!important}
+/* Nav direction arrow marker */
+.user-nav-arrow{width:20px;height:28px;position:relative;filter:drop-shadow(0 0 8px rgba(91,155,213,.7))}
+.user-nav-arrow svg{width:100%;height:100%}
+
+/* Map View */
+#map-view{position:relative;width:100%;flex:1;background:var(--card);overflow:hidden;display:none}
+#map-view.show{display:flex;flex-direction:column}
+#map-container{flex:1;width:100%;z-index:1}
+/* Coordinate Search */
+.coord-search{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:1000;display:flex;gap:5px;direction:ltr;width:calc(100% - 100px)}
+.coord-search input{flex:1;padding:10px 14px;border-radius:12px;border:1.5px solid var(--dim3);background:rgba(22,19,16,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--text);font-size:16px;font-family:'SF Mono',Menlo,monospace;text-align:center;outline:none;letter-spacing:.5px}
+.coord-search input::placeholder{color:var(--dim2);font-size:13px;font-family:-apple-system,sans-serif;letter-spacing:0}
+.coord-search input:focus{border-color:var(--gold);box-shadow:0 0 12px rgba(212,165,74,.3)}
+.coord-search button{padding:8px 16px;border-radius:12px;border:none;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#000;font-weight:800;font-size:14px;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(212,165,74,.3)}
+.map-layer-btn{position:absolute;top:120px;left:8px;background:rgba(22,19,16,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1.5px solid var(--dim3);color:var(--dim);padding:7px 12px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;z-index:1000;display:flex;align-items:center;gap:5px}
+.map-layer-btn svg{width:14px;height:14px}
+.map-legend{position:absolute;bottom:8px;left:8px;display:flex;gap:8px;z-index:1000;flex-wrap:wrap}
+.legend-item{display:flex;align-items:center;gap:3px;font-size:9px;color:var(--dim);font-weight:700;cursor:pointer;padding:4px 8px;border-radius:8px;background:rgba(22,19,16,.8);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--dim3);transition:opacity .2s}
+.legend-item.on{opacity:1}
+.legend-item:not(.on){opacity:.35}
+.legend-dot{width:8px;height:8px;border-radius:50%}
+/* Floating compass on map */
+.map-compass{position:absolute;top:60px;right:8px;z-index:1000;width:72px;height:72px;cursor:pointer}
+.mc-ring{width:72px;height:72px;border-radius:50%;background:rgba(22,19,16,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1.5px solid var(--dim3);position:relative;display:flex;align-items:center;justify-content:center;transition:transform .3s ease-out}
+.mc-dirs{position:absolute;inset:0;font-size:8px;font-weight:800;color:var(--dim)}
+.mc-dirs span{position:absolute}
+.mc-dirs .mc-n{top:5px;left:50%;transform:translateX(-50%);color:var(--red)}
+.mc-dirs .mc-s{bottom:5px;left:50%;transform:translateX(-50%)}
+.mc-dirs .mc-e{right:7px;top:50%;transform:translateY(-50%)}
+.mc-dirs .mc-w{left:7px;top:50%;transform:translateY(-50%)}
+.mc-needle{position:absolute;top:50%;left:50%;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:22px solid var(--red);transform-origin:center center;transform:translate(-50%,-85%)}
+.mc-needle::after{content:'';width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:16px solid var(--dim2);position:absolute;top:22px;left:-4px}
+.mc-dot{width:5px;height:5px;border-radius:50%;background:#fff;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1}
+.mc-deg{position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:800;color:var(--text);white-space:nowrap;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+/* Track recording btn */
+.map-track-btn{position:absolute;top:160px;left:8px;background:rgba(22,19,16,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1.5px solid var(--dim3);color:var(--dim);padding:7px 12px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;z-index:1000;display:flex;align-items:center;gap:5px}
+.map-track-btn.recording{border-color:var(--red);color:var(--red);animation:recBlink 1.2s infinite}
+@keyframes recBlink{0%,100%{opacity:1}50%{opacity:.5}}
+/* Info bar */
+.map-info-bar{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);z-index:1000;background:rgba(22,19,16,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1.5px solid var(--dim3);border-radius:12px;padding:6px 14px;display:flex;gap:14px;direction:rtl;align-items:center;white-space:nowrap}
+.mib-item{text-align:center}
+.mib-val{font-size:13px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
+.mib-label{font-size:7px;color:var(--dim);font-weight:600;letter-spacing:.3px;margin-top:1px}
+.mib-sep{width:1px;height:22px;background:var(--dim3)}
+/* MapLibre overrides */
+.maplibregl-popup-content{background:var(--card)!important;color:var(--text)!important;border-radius:10px!important;border:1px solid var(--dim3)!important;box-shadow:0 4px 20px rgba(0,0,0,.5)!important;padding:10px 14px!important}
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip{border-top-color:var(--card)!important}
+.maplibregl-popup-anchor-top .maplibregl-popup-tip{border-bottom-color:var(--card)!important}
+.maplibregl-popup-close-button{color:var(--dim)!important;font-size:18px!important;right:4px!important;top:2px!important}
+.maplibregl-ctrl-group{background:var(--card2)!important;border:1px solid var(--dim3)!important;border-radius:8px!important;overflow:hidden}
+.maplibregl-ctrl-group button{color:var(--gold)!important;width:28px!important;height:28px!important}
+.maplibregl-ctrl-group button+button{border-top:1px solid var(--dim3)!important}
+.maplibregl-ctrl-group button span{color:var(--gold)!important}
+.maplibregl-ctrl-attrib{display:block!important;max-width:72%;font-size:9px!important;line-height:1.3!important;background:rgba(22,19,16,.78)!important;color:#eee!important;border-radius:6px 0 0 0!important;padding:3px 6px!important}.maplibregl-ctrl-attrib a{color:#f0d39a!important}
+.user-dot{width:14px;height:14px;background:#5B9BD5;border:2px solid #fff;border-radius:50%;box-shadow:0 0 8px rgba(91,155,213,.6);animation:locPulse 2s infinite}
+@keyframes locPulse{0%{box-shadow:0 0 0 0 rgba(91,155,213,.6)}70%{box-shadow:0 0 0 12px rgba(91,155,213,0)}100%{box-shadow:0 0 0 0 rgba(91,155,213,0)}}
+.popup-nav-btn{display:block;margin-top:8px;padding:10px 10px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#000;border:none;border-radius:8px;font-size:13px;font-weight:800;cursor:pointer;width:100%;text-align:center;letter-spacing:.3px}
+.map-recenter-btn{position:absolute;bottom:140px;left:50%;transform:translateX(-50%);background:var(--gold);color:#000;border:none;border-radius:20px;padding:10px 20px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 2px 16px rgba(0,0,0,.5);display:none;z-index:9;white-space:nowrap;font-family:-apple-system,sans-serif}
+.popup-terrain{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:6px;font-size:9px;font-weight:700;border:1px solid var(--dim3)}
+.loc-marker{display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap;direction:rtl}
+.loc-dot{border-radius:50%;border:3px solid rgba(255,255,255,.97);flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,.6),0 0 0 2px rgba(0,0,0,.15);transition:transform .15s}
+.loc-dot.dot-truffle{box-shadow:0 2px 8px rgba(212,165,74,.7),0 0 16px rgba(212,165,74,.3),0 0 0 2px rgba(212,165,74,.2)}
+.loc-dot.dot-faydah{box-shadow:0 2px 8px rgba(98,168,66,.6),0 0 14px rgba(98,168,66,.25),0 0 0 2px rgba(98,168,66,.15)}
+.loc-name{font-size:16px;font-weight:900;letter-spacing:-.2px;direction:rtl;pointer-events:none;paint-order:stroke fill;-webkit-text-stroke:4px rgba(255,255,255,.97);text-shadow:0 2px 5px rgba(0,0,0,.6),0 0 12px rgba(255,255,255,.8)}
+
+/* ===== TIPS TAB ===== */
+#t-tips{padding:14px 16px}
+.tc{background:var(--card);border-radius:var(--radius);padding:14px;margin-bottom:8px;border:1px solid var(--dim3)}
+.tc h3{color:var(--gold);font-size:12px;margin-bottom:6px;display:flex;align-items:center;gap:6px;font-weight:800}
+.tc p{font-size:11px;color:var(--dim);line-height:1.7}
+.season-card{background:linear-gradient(135deg,var(--card),var(--card2));border:1px solid var(--dim3);border-radius:var(--radius);padding:14px;margin-bottom:12px}
+.season-card h3{color:var(--gold);font-size:13px;font-weight:800;margin-bottom:8px}
+.season-row{display:flex;align-items:center;gap:8px;margin-bottom:5px;font-size:11px}
+.season-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.fade-in{animation:fadeIn .3s ease-out}
+
+/* ===== HOME DASHBOARD ===== */
+#t-home{padding:0 16px 20px;overflow-y:auto}
+.home-hero{text-align:center;padding:20px 0 16px;position:relative}
+.home-logo{width:72px;height:72px;border-radius:22px;background:linear-gradient(145deg,#C8956A,#5C3D1E);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;box-shadow:0 4px 24px rgba(200,149,106,.3),inset 0 2px 0 rgba(255,255,255,.12);border:2px solid rgba(200,149,106,.2)}
+.home-logo svg{width:44px;height:44px}
+.home-title{font-size:22px;font-weight:900;color:var(--text);letter-spacing:-.5px}
+.home-subtitle{font-size:11px;color:var(--dim);margin-top:2px;font-weight:600;letter-spacing:1px}
+
+.season-status{background:linear-gradient(135deg,var(--card),var(--card2));border:1px solid var(--dim3);border-radius:var(--radius);padding:14px 16px;margin-bottom:12px}
+.season-status .ss-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.season-status .ss-label{font-size:13px;font-weight:800;color:var(--gold)}
+.season-status .ss-badge{font-size:10px;padding:4px 10px;border-radius:10px;font-weight:700}
+.season-timeline{display:flex;gap:4px;margin-bottom:8px}
+.st-phase{flex:1;background:var(--card3);border-radius:10px;padding:8px 6px;text-align:center;position:relative;opacity:.5;transition:all .3s}
+.st-phase.active{opacity:1;background:var(--card2);border:1px solid var(--gold2)}
+.st-dot{width:8px;height:8px;border-radius:50%;margin:0 auto 5px;background:var(--dim2)}
+.st-phase.active .st-dot{background:var(--gold);box-shadow:0 0 8px var(--gold)}
+.st-phase[data-phase="rain"] .st-dot{background:var(--blue)}
+.st-phase[data-phase="rain"].active .st-dot{background:var(--blue);box-shadow:0 0 8px var(--blue)}
+.st-phase[data-phase="grow"] .st-dot{background:var(--amber)}
+.st-phase[data-phase="grow"].active .st-dot{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.st-phase[data-phase="harvest"] .st-dot{background:var(--green)}
+.st-phase[data-phase="harvest"].active .st-dot{background:var(--green);box-shadow:0 0 8px var(--green)}
+.st-info small{display:block;font-size:8px;color:var(--dim2);margin-bottom:2px}
+.st-info span{display:block;font-size:9px;color:var(--dim);font-weight:700}
+.st-phase.active .st-info span{color:var(--text)}
+.season-hint{font-size:10px;color:var(--dim);line-height:1.5}
+
+.quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.qa-btn{background:var(--card);border:1px solid var(--dim3);border-radius:var(--radius);padding:16px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;transition:all .2s;-webkit-tap-highlight-color:transparent}
+.qa-btn:active{background:var(--card2);transform:scale(.97)}
+.qa-btn svg{width:28px;height:28px}
+.qa-btn span{font-size:12px;font-weight:800;color:var(--text)}
+
+.nearby-card{background:var(--card);border:1px solid var(--dim3);border-radius:var(--radius);padding:14px;margin-bottom:12px}
+.nearby-card .nc-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.nearby-card .nc-hdr span{font-size:13px;font-weight:800;color:var(--gold)}
+.nearby-card .nc-hdr small{font-size:9px;color:var(--dim)}
+.nb-item{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--dim3)}
+.nb-item:last-child{border-bottom:none}
+.nb-name{font-size:12px;font-weight:700;color:var(--text)}
+.nb-dist{font-size:11px;color:var(--accent);font-weight:800;font-variant-numeric:tabular-nums}
+.nb-cat{font-size:8px;color:var(--dim);margin-top:1px}
+
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stat-box{background:var(--card);border:1px solid var(--dim3);border-radius:var(--radius);padding:12px 8px;text-align:center}
+.stat-box .sb-val{font-size:22px;font-weight:900;color:var(--gold);font-variant-numeric:tabular-nums}
+.stat-box .sb-label{font-size:9px;color:var(--dim);margin-top:2px;font-weight:600}
+
+.pro-banner{background:linear-gradient(135deg,#2B2118,#1A1510);border:1.5px solid rgba(200,149,106,.25);border-radius:var(--radius);padding:16px;text-align:center;margin-bottom:12px;position:relative;overflow:hidden}
+.pro-banner::before{content:'';position:absolute;top:-30%;right:-20%;width:120px;height:120px;background:radial-gradient(circle,rgba(200,149,106,.1) 0%,transparent 70%);pointer-events:none}
+.pro-banner .pb-badge{display:inline-block;font-size:9px;font-weight:800;color:#1A1510;background:linear-gradient(135deg,var(--gold),var(--accent));padding:3px 12px;border-radius:10px;letter-spacing:.5px;margin-bottom:8px}
+.pro-banner h3{font-size:15px;font-weight:900;color:var(--text);margin-bottom:4px}
+.pro-banner p{font-size:11px;color:var(--dim);line-height:1.5;margin-bottom:12px}
+.pro-banner .pb-btn{display:inline-block;padding:10px 28px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#12100D;font-size:13px;font-weight:800;border-radius:var(--radius2);border:none;cursor:pointer;box-shadow:0 4px 16px rgba(200,149,106,.3)}
+
+/* ===== PREMIUM TAB ===== */
+#t-premium{padding:0 16px 20px;overflow-y:auto}
+.prem-hero{text-align:center;padding:24px 0 20px}
+.prem-crown{width:56px;height:56px;margin:0 auto 10px;background:linear-gradient(135deg,var(--gold),var(--gold2));border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 20px rgba(200,149,106,.4)}
+.prem-crown svg{width:30px;height:30px}
+.prem-title{font-size:24px;font-weight:900;color:var(--text);letter-spacing:-.5px}
+.prem-sub{font-size:12px;color:var(--dim);margin-top:4px}
+
+.prem-features{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.pf-item{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--dim3);border-radius:12px;padding:12px 14px;transition:background .15s}
+.pf-item:active{background:var(--card2)}
+.pf-ico{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.pf-ico svg{width:20px;height:20px}
+.pf-text{flex:1;min-width:0}
+.pf-text h4{font-size:12px;font-weight:800;color:var(--text);margin-bottom:1px}
+.pf-text p{font-size:10px;color:var(--dim);line-height:1.4}
+.pf-lock{font-size:10px;color:var(--dim2);transition:all .3s}
+.pf-lock svg{width:14px;height:14px}
+.pf-lock.pf-unlocked{color:var(--green)}
+.pf-lock.pf-unlocked svg{width:18px;height:18px}
+
+.plan-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.plan-card{background:var(--card);border:1.5px solid var(--dim3);border-radius:var(--radius);padding:14px 10px;text-align:center;cursor:pointer;transition:all .2s;position:relative}
+.plan-card.recommended{border-color:var(--gold);background:linear-gradient(180deg,var(--card2),var(--card))}
+.plan-card.recommended::after{content:'الأفضل';position:absolute;top:-8px;left:50%;transform:translateX(-50%);background:var(--gold);color:#12100D;font-size:8px;font-weight:800;padding:2px 10px;border-radius:6px}
+.plan-name{font-size:11px;color:var(--dim);font-weight:700;margin-bottom:6px}
+.plan-price{font-size:24px;font-weight:900;color:var(--text)}
+.plan-unit{font-size:10px;color:var(--dim);font-weight:600}
+.plan-save{font-size:9px;color:var(--green);font-weight:700;margin-top:4px}
+
+.prem-cta{display:block;width:100%;padding:14px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#12100D;font-size:15px;font-weight:900;border:none;border-radius:var(--radius2);cursor:pointer;text-align:center;box-shadow:0 4px 20px rgba(200,149,106,.4);margin-bottom:8px;letter-spacing:.3px}
+.prem-cta:active{transform:scale(.98)}
+.prem-trial{text-align:center;font-size:10px;color:var(--dim);margin-bottom:14px}
+
+/* ===== MORE TAB ===== */
+#t-more{padding:14px 16px;overflow-y:auto}
+.more-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.more-item{background:var(--card);border:1px solid var(--dim3);border-radius:var(--radius);padding:16px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;transition:all .2s}
+.more-item:active{background:var(--card2);transform:scale(.97)}
+.more-item svg{width:26px;height:26px}
+.more-item span{font-size:12px;font-weight:700;color:var(--text)}
+.more-item small{font-size:9px;color:var(--dim);margin-top:-4px}
+
+.more-sub{display:none;margin-bottom:14px}
+.more-sub.show{display:block}
+
+.app-info{text-align:center;padding:20px 0 10px;border-top:1px solid var(--dim3);margin-top:10px}
+.app-info .ai-logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(145deg,var(--gold),var(--brown));display:flex;align-items:center;justify-content:center;margin:0 auto 8px;opacity:.6}
+.app-info .ai-logo svg{width:24px;height:24px}
+.app-info p{font-size:10px;color:var(--dim2);line-height:1.6}
+</style>
 </head>
 <body>
-    <h1>🍄 كاشف الفقع المباشر</h1>
-    <div id="container">
-        <video id="video" autoplay playsinline muted></video>
+
+<header>
+  <h1>
+    <div class="app-logo">
+      <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="20" cy="18" r="10" fill="#F5EFE6" opacity=".15"/>
+        <path d="M20 6C17.5 10 13 13 13 19C13 23.5 16 27.5 20 30C24 27.5 27 23.5 27 19C27 13 22.5 10 20 6Z" fill="#F5EFE6" opacity=".9"/>
+        <path d="M17 19.5C17 17.8 18.3 16.5 20 16.5C21.7 16.5 23 17.8 23 19.5C23 21.2 21.7 22.5 20 22.5C18.3 22.5 17 21.2 17 19.5Z" fill="#5C3D1E"/>
+        <path d="M16 27C15.2 28.2 15 29.5 15.5 30.5C16.5 31 17.5 30 20 30C22.5 30 23.5 31 24.5 30.5C25 29.5 24.8 28.2 24 27" stroke="#F5EFE6" stroke-width="1.2" opacity=".5"/>
+        <circle cx="20" cy="19.5" r="1" fill="#C8956A"/>
+      </svg>
     </div>
-    <div id="result">جاري تشغيل الكاميرا...</div>
+    <div class="hdr-brand">
+      <span class="hdr-name">كاشف الفقع</span>
+      <span class="hdr-sub">TRUFFLE DETECTOR PRO</span>
+    </div>
+  </h1>
+  <span id="gps-badge"><svg style="width:12px;height:12px;vertical-align:-1px;margin-left:4px" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/></svg> بانتظار GPS</span>
+</header>
 
-    <script>
-        const video = document.getElementById('video');
-        const result = document.getElementById('result');
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+<main>
+  <!-- ===== HOME DASHBOARD ===== -->
+  <section id="t-home" class="tab-sec active">
+    <div class="home-hero">
+      <div class="home-logo">
+        <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M24 6C21 11 15 15 15 23C15 28.5 19 33.5 24 37C29 33.5 33 28.5 33 23C33 15 27 11 24 6Z" fill="#F5EFE6" opacity=".95"/>
+          <circle cx="24" cy="23" r="4" fill="#5C3D1E"/>
+          <circle cx="24" cy="23" r="1.5" fill="#C8956A"/>
+          <path d="M19 33C18 34.5 17.5 36 18 37.5C19.5 38 21 37 24 37C27 37 28.5 38 30 37.5C30.5 36 30 34.5 29 33" stroke="#F5EFE6" stroke-width="1.5" opacity=".5"/>
+        </svg>
+      </div>
+      <div class="home-title">كاشف الفقع</div>
+      <div class="home-subtitle">SMART TRUFFLE DETECTOR</div>
+    </div>
 
-        // حجم صغير جداً للتحليل عشان ما يكرش
-        canvas.width = 160;
-        canvas.height = 120;
+    <div class="season-status" id="season-status">
+      <div class="ss-top">
+        <span class="ss-label">تقويم موسم الفقع</span>
+        <span class="ss-badge" id="ss-badge" style="background:var(--green-bg);color:var(--green)">موسم نشط</span>
+      </div>
+      <div class="season-timeline" id="season-timeline">
+        <div class="st-phase" data-phase="rain"><div class="st-dot"></div><div class="st-info"><small>أكتوبر-نوفمبر</small><span>أمطار الوسم</span></div></div>
+        <div class="st-phase" data-phase="grow"><div class="st-dot"></div><div class="st-info"><small>ديسمبر-يناير</small><span>نمو تحت التربة</span></div></div>
+        <div class="st-phase" data-phase="harvest"><div class="st-dot"></div><div class="st-info"><small>فبراير-أبريل</small><span>موسم الحصاد</span></div></div>
+        <div class="st-phase" data-phase="off"><div class="st-dot"></div><div class="st-info"><small>مايو-سبتمبر</small><span>خارج الموسم</span></div></div>
+      </div>
+      <div class="season-hint" id="ss-hint">فترة الحصاد الرئيسية — الظروف مناسبة للبحث عن الفقع</div>
+    </div>
 
-        async function startCamera() {
-            try {
-                // تشغيل الكاميرا الخلفية
-                const stream = await navigator.mediaDevices.getUserMedia({
-                    video: { facingMode: "environment", width: { ideal: 640 }, height: { ideal: 480 } },
-                    audio: false
-                });
-                video.srcObject = stream;
+    <div class="quick-actions">
+      <div class="qa-btn" onclick="switchTab('t-detect')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--gold)" stroke-width="1.8"><circle cx="12" cy="12" r="7"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="2" fill="var(--gold)" stroke="none"/></svg>
+        <span>كاشف الفقع</span>
+      </div>
+      <div class="qa-btn" onclick="switchTab('t-map')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7l6-3 6 3 6-3v14l-6 3-6-3-6 3V7z"/><path d="M9 4v14M15 7v14"/></svg>
+        <span>خريطة المواقع</span>
+      </div>
+    </div>
 
-                // نبدأ التحليل بعد ما تشتغل الكاميرا
-                video.onloadedmetadata = () => {
-                    result.innerHTML = "✅ الكاميرا جاهزة، وجهها على الأرض...";
-                    result.className = "green";
-                    setInterval(analyzeFrame, 500); // نحلل كل نص ثانية
-                };
-            } catch (error) {
-                result.innerHTML = "خطأ في الكاميرا: " + error.message;
-                result.className = "red";
-            }
+    <div class="nearby-card" id="nearby-card">
+      <div class="nc-hdr">
+        <span>أقرب مواقع الفقع</span>
+        <small id="nc-status">بانتظار GPS...</small>
+      </div>
+      <div id="nearby-list">
+        <div style="text-align:center;padding:16px;color:var(--dim);font-size:11px">تفعيل الموقع لعرض أقرب المواقع</div>
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-box"><div class="sb-val" id="stat-scans">0</div><div class="sb-label">تحليل</div></div>
+      <div class="stat-box"><div class="sb-val" id="stat-finds">0</div><div class="sb-label">اكتشاف</div></div>
+      <div class="stat-box"><div class="sb-val" id="stat-locs">135</div><div class="sb-label">موقع</div></div>
+    </div>
+
+    <div class="pro-banner" onclick="switchTab('t-premium')">
+      <span class="pb-badge">PRO</span>
+      <h3>فعّل كاشف PRO</h3>
+      <p>تحليل متقدم بالذكاء الاصطناعي + خريطة حرارية + مواقع سرية</p>
+      <button class="pb-btn">اكتشف المزيد</button>
+    </div>
+  </section>
+
+  <!-- ===== DETECTOR ===== -->
+  <section id="t-detect" class="tab-sec">
+    <div id="cam-wrap">
+      <video id="vid" autoplay playsinline muted></video>
+      <canvas id="live-cam"></canvas>
+      <canvas id="cvs"></canvas>
+      <div id="scan-fx"><div id="scan-beam"></div></div>
+
+      <div id="res-panel">
+        <div class="res-top">
+          <span id="res-pct" style="color:var(--dim)">--%</span>
+          <span id="res-tag" style="background:var(--card2);color:var(--dim)">في الانتظار</span>
+        </div>
+        <div id="res-reason"></div>
+        <div class="res-bars">
+          <div class="rb"><div class="rb-l">تشققات</div><div class="rb-t"><div class="rb-f" id="b-crack" style="width:0;background:var(--gold)"></div></div><div class="rb-v" id="v-crack">0%</div></div>
+          <div class="rb"><div class="rb-l">تربة</div><div class="rb-t"><div class="rb-f" id="b-soil" style="width:0;background:var(--amber)"></div></div><div class="rb-v" id="v-soil">0%</div></div>
+          <div class="rb"><div class="rb-l">رطوبة</div><div class="rb-t"><div class="rb-f" id="b-moist" style="width:0;background:var(--blue)"></div></div><div class="rb-v" id="v-moist">0%</div></div>
+          <div class="rb"><div class="rb-l">انتفاخ</div><div class="rb-t"><div class="rb-f" id="b-swell" style="width:0;background:var(--green)"></div></div><div class="rb-v" id="v-swell">0%</div></div>
+        </div>
+      </div>
+
+      <div id="toast">منطقة فقع محتملة!</div>
+
+      <div id="cam-fb" style="display:none">
+        <div class="fb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:40px;height:40px"><rect x="2" y="6" width="20" height="14" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 6l1-3h6l1 3"/></svg></div>
+        <span id="cam-fb-msg">الكاميرا غير متاحة<br>اضغط لاختيار صورة من المعرض</span>
+        <input type="file" id="f-input" accept="image/*">
+        <input type="file" id="f-cam-input" accept="image/*" capture="environment">
+        <button class="fb-btn" id="btn-native-cam" style="display:none;margin-top:20px;padding:20px 48px;font-size:18px;background:linear-gradient(135deg,var(--gold),var(--brown));border-radius:var(--radius2);box-shadow:0 6px 24px rgba(196,149,74,.4);animation:pulse-btn 2s infinite" onclick="if(window.webkit&&window.webkit.messageHandlers.nativeCamera)window.webkit.messageHandlers.nativeCamera.postMessage('open')">📸 افتح الكاميرا</button>
+        <button class="fb-btn" id="btn-native-gal" style="display:none" onclick="if(window.webkit&&window.webkit.messageHandlers.nativeGallery)window.webkit.messageHandlers.nativeGallery.postMessage('open')">🖼️ اختر من المعرض</button>
+        <button class="fb-btn" id="btn-ios-cam" style="display:none;margin-top:20px;padding:20px 48px;font-size:18px;background:linear-gradient(135deg,var(--gold),var(--brown));border-radius:var(--radius2);box-shadow:0 6px 24px rgba(196,149,74,.4);animation:pulse-btn 2s infinite">📸 افتح الكاميرا</button>
+        <button class="fb-btn" id="btn-ios-gal" style="display:none">🖼️ اختر من المعرض</button>
+        <button class="fb-btn" id="btn-web-gal" onclick="document.getElementById('f-input').click()">اختر صورة</button>
+      </div>
+
+      <div id="cam-ctrl">
+        <button class="cb" id="btn-flash" title="فلاش"><svg viewBox="0 0 24 24" fill="currentColor" style="width:20px;height:20px"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg></button>
+        <button id="btn-scan" title="مسح"><span id="scan-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:24px;height:24px"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg></span></button>
+        <button class="cb" id="btn-cap" title="حفظ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:20px;height:20px"><rect x="2" y="6" width="20" height="14" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 6l1-3h6l1 3"/></svg></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== HISTORY ===== -->
+  <section id="t-hist" class="tab-sec">
+    <div class="sec-hdr">سجل الاكتشافات</div>
+    <div id="hist-box"></div>
+  </section>
+
+  <!-- ===== MAP ===== -->
+  <section id="t-map" class="tab-sec">
+    <div id="nav-panel">
+      <div class="nav-hud">
+        <div class="nav-top-row">
+          <div class="nav-speed-circle">
+            <div class="nav-speed-val" id="nav-speed">0</div>
+            <div class="nav-speed-unit">كم/س</div>
+          </div>
+          <div class="nav-dest-info">
+            <div class="nav-dest" id="nav-dest">—</div>
+            <div class="nav-region" id="nav-region">—</div>
+          </div>
+          <button class="nav-close" id="nav-close">✕</button>
+        </div>
+        <div class="nav-compass-row">
+          <div class="nav-compass-wrap" id="nav-compass-wrap">
+            <svg id="nav-compass-arrow" viewBox="0 0 100 100" width="80" height="80">
+              <circle cx="50" cy="50" r="46" fill="none" stroke="var(--dim3)" stroke-width="2" stroke-dasharray="4 4"/>
+              <circle cx="50" cy="50" r="38" fill="rgba(200,149,106,.06)"/>
+              <path d="M50 10 L62 50 L50 42 L38 50 Z" fill="var(--gold)" stroke="var(--text)" stroke-width="1"/>
+              <text x="50" y="8" text-anchor="middle" fill="var(--dim)" font-size="7" font-weight="700">ش</text>
+            </svg>
+            <div class="nav-compass-dist" id="nav-compass-dist">— كم</div>
+          </div>
+          <div class="nav-compass-hint" id="nav-compass-hint">وجّه الجوال باتجاه السهم</div>
+        </div>
+        <div class="nav-stats-row">
+          <div class="nav-stat"><div class="nav-stat-val" id="nav-dist">—</div><div class="nav-stat-label">مسافة</div></div>
+          <div class="nav-stat"><div class="nav-stat-val" id="nav-bearing">—</div><div class="nav-stat-label">اتجاه</div></div>
+          <div class="nav-stat"><div class="nav-stat-val" id="nav-eta">—</div><div class="nav-stat-label">الوصول</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="map-view" class="show">
+      <div class="coord-search" id="coord-search">
+        <input id="coord-input" type="text" inputmode="text" placeholder="26.38 , 44.41  أو  26°23'N 44°24'E" dir="ltr">
+        <button id="coord-go">ابحث</button>
+      </div>
+      <button class="map-layer-btn" id="map-layer-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>قمر صناعي</button>
+      <button class="map-track-btn" id="map-track-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:14px;height:14px"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>تسجيل</button>
+      <div class="map-compass" id="map-compass">
+        <div class="mc-ring" id="mc-ring">
+          <div class="mc-dirs"><span class="mc-n">ش</span><span class="mc-s">ج</span><span class="mc-e">شر</span><span class="mc-w">غ</span></div>
+          <div class="mc-needle" id="mc-needle"></div>
+          <div class="mc-dot"></div>
+        </div>
+        <div class="mc-deg" id="mc-deg">—°</div>
+      </div>
+      <div id="map-container"></div>
+      <button class="map-recenter-btn" id="map-recenter-btn">📍 تتبع موقعي</button>
+      <div class="map-info-bar" id="map-info-bar">
+        <div class="mib-item"><div class="mib-val" id="mib-speed">—</div><div class="mib-label">كم/س</div></div>
+        <div class="mib-sep"></div>
+        <div class="mib-item"><div class="mib-val" id="mib-alt">—</div><div class="mib-label">ارتفاع م</div></div>
+        <div class="mib-sep"></div>
+        <div class="mib-item"><div class="mib-val" id="mib-coords">—</div><div class="mib-label">إحداثيات</div></div>
+      </div>
+      <div class="map-legend" id="map-legend">
+        <div class="legend-item on" data-cat="truffle"><div class="legend-dot" style="background:var(--gold)"></div>فقع <span class="legend-count"></span></div>
+        <div class="legend-item on" data-cat="faydah"><div class="legend-dot" style="background:var(--green)"></div>فياض</div>
+        <div class="legend-item on" data-cat="wadi"><div class="legend-dot" style="background:var(--blue)"></div>أودية</div>
+        <div class="legend-item on" data-cat="shaaban"><div class="legend-dot" style="background:var(--cyan)"></div>شعبان</div>
+        <div class="legend-item on" data-cat="well"><div class="legend-dot" style="background:var(--amber)"></div>قلبان</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== TIPS ===== -->
+  <section id="t-tips" class="tab-sec">
+    <div class="sec-hdr">دليل صائد الفقع</div>
+
+    <div class="season-card">
+      <h3>موسم الفقع</h3>
+      <div class="season-row"><div class="season-dot" style="background:var(--blue)"></div><span style="color:var(--blue);font-weight:700">أكتوبر-نوفمبر</span> — أمطار الوسم</div>
+      <div class="season-row"><div class="season-dot" style="background:var(--amber)"></div><span style="color:var(--amber);font-weight:700">ديسمبر-يناير</span> — بداية النمو تحت التربة</div>
+      <div class="season-row"><div class="season-dot" style="background:var(--green)"></div><span style="color:var(--green);font-weight:700">فبراير-أبريل</span> — موسم الحصاد</div>
+    </div>
+
+    <div class="tc"><h3>كيف تعرف أرض الفقع؟</h3><p>الفقع ينمو تحت التربة ويرفع الأرض فوقه. ابحث عن:<br>• تشققات صغيرة شعاعية (تخرج من نقطة وحدة)<br>• انتفاخ خفيف في التربة (مثل الكرة تحت الرمل)<br>• التشققات تكون دائرية وليست خطوط مستقيمة<br>• التربة الرملية المخلوطة بالطين أفضل من الرمل الصافي</p></div>
+
+    <div class="tc"><h3>النباتات الدالة على الفقع</h3><p>• <b>الرقروق</b> (Helianthemum) — أهم نبات مرتبط بالفقع<br>• <b>الأرطى</b> — يوجد في مناطق الفقع كثيراً<br>• <b>العرفج</b> — قربه يزيد احتمال الفقع<br>• وجود هذه النباتات مع تشققات = احتمال عالي جداً</p></div>
+
+    <div class="tc"><h3>شرط المطر</h3><p>الفقع يحتاج مطر الوسم (أكتوبر-نوفمبر). بعد المطر بـ 36-70 يوم تبدأ تظهر التشققات. إذا كان المطر قليل أو جاء بغير وقته، الفقع ما ينبت.</p></div>
+
+    <div class="tc"><h3>أفضل وقت للبحث</h3><p>الصباح الباكر قبل الحرارة. الندى يبرز التشققات والتربة تكون أوضح. تجنب الظهيرة — الحرارة تجفف التشققات وتخفيها.</p></div>
+
+    <div class="tc"><h3>أفضل التربة</h3><p>التربة الرملية المخلوطة بالطين والكالسيوم (كربونات الكالسيوم). الأبحاث تثبت أن كمية الفقع ترتبط بنسبة الكالسيوم في التربة. تربة الفياض والروضات والأودية مناسبة.</p></div>
+
+    <div class="tc"><h3>طريقة استخدام الكاشف</h3><p>1. وجّه الكاميرا للأرض (من فوق)<br>2. اضغط زر المسح للتحليل المستمر<br>3. أو اضغط زر الحفظ لتحليل وحفظ لقطة واحدة<br>4. كلما ارتفعت النسبة، زاد احتمال الفقع<br>5. النتائج تُحفظ في السجل مع الموقع</p></div>
+
+    <div class="tc"><h3>تنبيه مهم</h3><p>التطبيق يحلل شكل التربة والتشققات ولا يضمن وجود الفقع 100%. استخدمه كأداة مساعدة مع خبرتك. الخبرة + التطبيق = أفضل نتيجة.</p></div>
+  </section>
+
+  <!-- ===== PREMIUM ===== -->
+  <section id="t-premium" class="tab-sec">
+    <div class="prem-hero">
+      <div class="prem-crown">
+        <svg viewBox="0 0 24 24" fill="#12100D"><path d="M2 16l4-7 4 4 2-10 2 10 4-4 4 7H2z"/><rect x="3" y="17" width="18" height="3" rx="1"/></svg>
+      </div>
+      <div class="prem-title">كاشف PRO</div>
+      <div class="prem-sub">افتح جميع المميزات المتقدمة</div>
+    </div>
+
+    <div class="prem-features">
+      <div class="pf-item">
+        <div class="pf-ico" style="background:rgba(200,149,106,.12)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--gold)" stroke-width="1.8"><path d="M12 2a10 10 0 100 20 10 10 0 000-20z"/><path d="M2 12h20M12 2a15 15 0 014 10 15 15 0 01-4 10 15 15 0 01-4-10A15 15 0 0112 2z"/></svg></div>
+        <div class="pf-text"><h4>خريطة حرارية للفقع</h4><p>تحديد المناطق الأكثر احتمالاً بناءً على بيانات الموسم</p></div>
+        <div class="pf-lock"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 118 0v4"/></svg></div>
+      </div>
+      <div class="pf-item">
+        <div class="pf-ico" style="background:rgba(122,179,86,.12)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="1.8"><path d="M12 2a7 7 0 00-4 12.7V17h8v-2.3A7 7 0 0012 2z"/><path d="M9 18h6M10 21h4"/></svg></div>
+        <div class="pf-text"><h4>تحليل ذكاء اصطناعي متقدم</h4><p>دقة أعلى مع تقنيات تعلم عميق لتحليل التربة</p></div>
+        <div class="pf-lock"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 118 0v4"/></svg></div>
+      </div>
+      <div class="pf-item">
+        <div class="pf-ico" style="background:rgba(90,173,160,.12)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="1.8"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/><path d="M18 20l3 3M18 23l3-3"/></svg></div>
+        <div class="pf-text"><h4>مواقعي السرية</h4><p>احفظ مواقعك الخاصة مع ملاحظات وصور — غير محدودة</p></div>
+        <div class="pf-lock"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 118 0v4"/></svg></div>
+      </div>
+      <div class="pf-item">
+        <div class="pf-ico" style="background:rgba(107,158,184,.12)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.8"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg></div>
+        <div class="pf-text"><h4>تنبيهات ذكية</h4><p>إشعارات بأفضل أوقات البحث بناءً على الطقس والمنطقة</p></div>
+        <div class="pf-lock"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 118 0v4"/></svg></div>
+      </div>
+      <div class="pf-item">
+        <div class="pf-ico" style="background:rgba(200,166,90,.12)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg></div>
+        <div class="pf-text"><h4>تصدير البيانات</h4><p>تصدير سجل الاكتشافات والمواقع كملف مشترك</p></div>
+        <div class="pf-lock"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 118 0v4"/></svg></div>
+      </div>
+      <div class="pf-item">
+        <div class="pf-ico" style="background:rgba(196,90,60,.12)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div>
+        <div class="pf-text"><h4>سجل غير محدود</h4><p>احفظ جميع اكتشافاتك بدون حد — المجاني ٥٠ فقط</p></div>
+        <div class="pf-lock"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 118 0v4"/></svg></div>
+      </div>
+    </div>
+
+    <div class="plan-cards">
+      <div class="plan-card" onclick="this.parentElement.querySelectorAll('.plan-card').forEach(c=>c.style.borderColor='');this.style.borderColor='var(--gold)'">
+        <div class="plan-name">شهري</div>
+        <div class="plan-price">١٩<small style="font-size:12px">.٩٩</small></div>
+        <div class="plan-unit">ر.س / شهر</div>
+      </div>
+      <div class="plan-card recommended" onclick="this.parentElement.querySelectorAll('.plan-card').forEach(c=>{c.style.borderColor='';c.classList.remove('recommended')});this.style.borderColor='var(--gold)';this.classList.add('recommended')">
+        <div class="plan-name">سنوي</div>
+        <div class="plan-price">٩٩<small style="font-size:12px">.٩٩</small></div>
+        <div class="plan-unit">ر.س / سنة</div>
+        <div class="plan-save">وفّر ٥٨٪</div>
+      </div>
+    </div>
+
+    <button class="prem-cta">اشترك الآن</button>
+    <div class="prem-trial">تجربة مجانية ٧ أيام — إلغاء في أي وقت</div>
+
+    <div class="tc" style="margin-bottom:0"><h3>ضمان الجودة</h3><p>يمكنك إلغاء الاشتراك في أي وقت. إذا لم تعجبك الخدمة خلال أول ٣٠ يوم، نعيد لك المبلغ كاملاً.</p></div>
+  </section>
+
+  <!-- ===== MORE ===== -->
+  <section id="t-more" class="tab-sec">
+    <div class="sec-hdr">المزيد</div>
+
+    <div class="more-grid">
+      <div class="more-item" onclick="showMoreSub('sub-hist')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--gold)" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+        <span>السجل</span>
+        <small>سجل الاكتشافات</small>
+      </div>
+      <div class="more-item" onclick="showMoreSub('sub-tips')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="1.8"><path d="M12 2a7 7 0 00-4 12.7V17h8v-2.3A7 7 0 0012 2z"/><path d="M9 18h6M10 21h4"/></svg>
+        <span>النصائح</span>
+        <small>دليل صائد الفقع</small>
+      </div>
+      <div class="more-item" onclick="switchTab('t-premium')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="1.8"><path d="M2 16l4-7 4 4 2-10 2 10 4-4 4 7H2z"/><rect x="3" y="17" width="18" height="3" rx="1"/></svg>
+        <span>PRO</span>
+        <small>المميزات المدفوعة</small>
+      </div>
+      <div class="more-item" onclick="showMoreSub('sub-about')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        <span>عن التطبيق</span>
+        <small>الإصدار والمعلومات</small>
+      </div>
+    </div>
+
+    <div class="more-sub" id="sub-hist">
+      <div class="sec-hdr" style="display:flex;justify-content:space-between;align-items:center">سجل الاكتشافات<button style="background:none;border:none;color:var(--dim);font-size:10px;cursor:pointer" onclick="hideMoreSub()">رجوع</button></div>
+      <div id="more-hist-box"></div>
+    </div>
+
+    <div class="more-sub" id="sub-tips">
+      <div class="sec-hdr" style="display:flex;justify-content:space-between;align-items:center">دليل صائد الفقع<button style="background:none;border:none;color:var(--dim);font-size:10px;cursor:pointer" onclick="hideMoreSub()">رجوع</button></div>
+      <div id="more-tips-content"></div>
+    </div>
+
+    <div class="more-sub" id="sub-about">
+      <div class="sec-hdr" style="display:flex;justify-content:space-between;align-items:center">عن التطبيق<button style="background:none;border:none;color:var(--dim);font-size:10px;cursor:pointer" onclick="hideMoreSub()">رجوع</button></div>
+      <div class="app-info">
+        <div class="ai-logo"><svg viewBox="0 0 24 24" fill="#F5EFE6"><path d="M12 2C10.5 5 7 7 7 11.5C7 15 9.5 18 12 20C14.5 18 17 15 17 11.5C17 7 13.5 5 12 2Z"/></svg></div>
+        <p><b style="color:var(--text)">كاشف الفقع PRO</b><br>الإصدار ٤.٠<br><br>تطبيق ذكي لاكتشاف الفقع باستخدام<br>تحليل التربة والتشققات بالكاميرا<br><br>صنع بفخر في السعودية</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav id="main-nav">
+  <button class="on" data-t="t-home"><span class="ni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9"/><path d="M5 10v9a1 1 0 001 1h3v-5h6v5h3a1 1 0 001-1v-9"/></svg></span>رئيسية</button>
+  <button data-t="t-detect"><span class="ni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></svg></span>كاشف</button>
+  <button data-t="t-map"><span class="ni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l6-3 6 3 6-3v14l-6 3-6-3-6 3V7z"/><path d="M9 4v14M15 7v14"/></svg></span>خريطة</button>
+  <button data-t="t-premium"><span class="ni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 16l4-7 4 4 2-10 2 10 4-4 4 7H2z"/><rect x="3" y="17" width="18" height="3" rx="1"/></svg></span>مميز</button>
+  <button data-t="t-more"><span class="ni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg></span>المزيد</button>
+</nav>
+
+<script>
+(function(){
+"use strict";
+
+// ========== STATE ==========
+var scanning=false,scanTmr=null,stream=null,camOK=false;
+var gLat=null,gLng=null,gSpeed=null,gAlt=null,flashOn=false;
+var hist=[];
+try{hist=JSON.parse(localStorage.getItem('trf_hist2')||'[]')}catch(e){hist=[];}
+var navTarget=null;
+var deviceHeading=null;
+
+var vid=document.getElementById('vid');
+var cvs=document.getElementById('cvs');
+var ctx=cvs.getContext('2d',{willReadFrequently:true});
+var resPanel=document.getElementById('res-panel');
+var toastEl=document.getElementById('toast');
+
+// ========== TABS ==========
+var navBtns=document.querySelectorAll('#main-nav button');
+var tabSecs=document.querySelectorAll('.tab-sec');
+function switchTab(targetId){
+  for(var i=0;i<navBtns.length;i++) navBtns[i].classList.remove('on');
+  for(var i=0;i<tabSecs.length;i++) tabSecs[i].classList.remove('active');
+  for(var i=0;i<navBtns.length;i++){
+    if(navBtns[i].getAttribute('data-t')===targetId) navBtns[i].classList.add('on');
+  }
+  var sec=document.getElementById(targetId);
+  if(sec) sec.classList.add('active');
+  if(targetId==='t-home') updateHomeDashboard();
+  if(targetId==='t-detect') startCam();
+  if(targetId==='t-hist') renderHist();
+  if(targetId==='t-map'){updateNavPanel();if(glMap){setTimeout(function(){glMap.resize();},100);refreshMapData();}else{setTimeout(initMap,100);}}
+  if(targetId==='t-more') hideMoreSub();
+}
+// Expose functions to global scope for inline onclick handlers
+window.switchTab=switchTab;
+window.showMoreSub=showMoreSub;
+window.hideMoreSub=hideMoreSub;
+
+for(var i=0;i<navBtns.length;i++){
+  (function(btn){
+    var handler=function(e){e.preventDefault();e.stopPropagation();switchTab(btn.getAttribute('data-t'));};
+    btn.addEventListener('touchstart',handler,{passive:false});
+    btn.addEventListener('click',handler);
+  })(navBtns[i]);
+}
+
+// ========== PREMIUM SUBSCRIPTION SYSTEM ==========
+var isPro=false;
+try{isPro=localStorage.getItem('truffle_pro')==='true';}catch(e){}
+
+function updateProUI(){
+  var locks=document.querySelectorAll('.pf-lock');
+  var premBtn=document.querySelector('.prem-cta');
+  var planCards=document.querySelector('.plan-cards');
+  var premTrial=document.querySelector('.prem-trial');
+  var premHero=document.querySelector('.prem-title');
+  var premSub=document.querySelector('.prem-sub');
+  var proBanner=document.querySelector('.pro-banner');
+  if(isPro){
+    // مشترك — فتح كل شي
+    locks.forEach(function(el){
+      el.innerHTML='<svg viewBox="0 0 24 24" fill="var(--green)" style="width:18px;height:18px"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
+      el.classList.add('pf-unlocked');
+    });
+    if(premBtn){
+      premBtn.textContent='مفعّل ✓ PRO';
+      premBtn.style.background='linear-gradient(135deg,var(--green),#4a9e3c)';
+      premBtn.style.color='#fff';
+      premBtn.style.pointerEvents='none';
+    }
+    if(planCards) planCards.style.display='none';
+    if(premTrial) premTrial.style.display='none';
+    if(premHero) premHero.textContent='مرحباً بك في PRO ✓';
+    if(premSub) premSub.textContent='جميع المميزات مفعّلة';
+    // تحديث البانر في الرئيسية
+    if(proBanner){
+      proBanner.innerHTML='<span class="pb-badge" style="background:linear-gradient(135deg,var(--green),#4a9e3c)">PRO ✓</span><h3>كاشف PRO مفعّل</h3><p>جميع المميزات المتقدمة متاحة لك</p>';
+      proBanner.onclick=function(){switchTab('t-premium');};
+    }
+  }else{
+    // غير مشترك — أقفال
+    locks.forEach(function(el){
+      el.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 118 0v4"/></svg>';
+      el.classList.remove('pf-unlocked');
+    });
+    if(premBtn){
+      premBtn.textContent='اشترك الآن';
+      premBtn.style.background='linear-gradient(135deg,var(--gold),var(--gold2))';
+      premBtn.style.color='#12100D';
+      premBtn.style.pointerEvents='auto';
+    }
+    if(planCards) planCards.style.display='grid';
+    if(premTrial) premTrial.style.display='block';
+    if(premHero) premHero.textContent='كاشف PRO';
+    if(premSub) premSub.textContent='افتح جميع المميزات المتقدمة';
+    if(proBanner){
+      proBanner.innerHTML='<span class="pb-badge">PRO</span><h3>فعّل كاشف PRO</h3><p>تحليل متقدم بالذكاء الاصطناعي + خريطة حرارية + مواقع سرية</p><button class="pb-btn">اكتشف المزيد</button>';
+      proBanner.onclick=function(){switchTab('t-premium');};
+    }
+  }
+}
+
+function checkProFeature(featureName){
+  if(!isPro){
+    showMsg('⚡ هذه الميزة متاحة لمشتركي PRO فقط');
+    switchTab('t-premium');
+    return false;
+  }
+  return true;
+}
+
+// زر الاشتراك
+var premBtn=document.querySelector('.prem-cta');
+if(premBtn){
+  premBtn.addEventListener('click',function(e){
+    e.preventDefault();
+    e.stopPropagation();
+    if(isPro) return;
+    isPro=true;
+    try{localStorage.setItem('truffle_pro','true');}catch(e){}
+    updateProUI();
+    showMsg('🎉 تم تفعيل PRO — جميع المميزات مفتوحة!');
+  });
+}
+
+// تحديث الواجهة عند بدء التطبيق
+updateProUI();
+
+// ========== GPS ==========
+// Native GPS bridge — Swift sends coordinates directly via evaluateJavaScript
+// This bypasses navigator.geolocation limitations with file:// URLs in WKWebView
+var lastNearbyUpdate=0;
+function handleGPSUpdate(lat,lng,speed,alt){
+  gLat=lat;gLng=lng;gSpeed=speed;gAlt=alt;
+  var badge=document.getElementById('gps-badge');
+  badge.style.display='inline';
+  badge.innerHTML='<svg style="width:12px;height:12px;vertical-align:-1px;margin-left:4px" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/></svg> '+gLat.toFixed(4)+', '+gLng.toFixed(4);
+  var mapGps=document.getElementById('map-gps');if(mapGps)mapGps.textContent=gLat.toFixed(5)+', '+gLng.toFixed(5);
+  document.getElementById('nc-status').textContent='';
+  updateNavPanel();
+  updateInfoBar();
+  addTrackPoint();
+  // Throttle heavy updates — nearby locations every 5s, map SVG every 2s
+  var now=Date.now();
+  if(now-lastNearbyUpdate>5000){lastNearbyUpdate=now;updateNearbyLocations();updateMapSVG();}
+  if(navFollowMode&&navTarget&&glMap){
+    var navBrng=bearing(gLat,gLng,navTarget.lat,navTarget.lng);
+    var mapBearing=deviceHeading!==null?deviceHeading:navBrng;
+    glMap.easeTo({center:[gLng,gLat],bearing:mapBearing,pitch:50,duration:600});
+    addNavLine();updateNavMarker();
+  }else if(navTarget&&glMap){addNavLine();}
+}
+// Exposed to native Swift bridge
+window.nativeGPSUpdate=handleGPSUpdate;
+
+// Also try web geolocation as fallback (works in Safari/web mode)
+if(navigator.geolocation){
+  var geoFallbackDone=false;
+  function geoSuccess(p){handleGPSUpdate(p.coords.latitude,p.coords.longitude,p.coords.speed,p.coords.altitude);}
+  navigator.geolocation.watchPosition(geoSuccess,function(err){
+    console.log('GPS error:',err.code,err.message);
+    var badge=document.getElementById('gps-badge');
+    if(err.code===1){
+      // PERMISSION_DENIED — in WKWebView this may mean the app itself lacks location permission
+      if(!gLat){
+        badge.style.display='inline';
+        badge.style.color='var(--red)';
+        badge.textContent=isNonHTTP?'فعّل الموقع من إعدادات التطبيق والجهاز':'فعّل الموقع من إعدادات المتصفح';
+      }
+    }else if(!geoFallbackDone){
+      geoFallbackDone=true;
+      if(!gLat){badge.style.display='inline';badge.textContent='جاري تحديد الموقع...';}
+      navigator.geolocation.watchPosition(geoSuccess,function(err2){
+        if(!gLat){
+          badge.style.display='inline';
+          badge.style.color='var(--red)';
+          if(err2.code===1) badge.textContent='فعّل الموقع من إعدادات التطبيق والجهاز';
+          else badge.textContent='GPS غير متاح — تأكد من تفعيل خدمات الموقع';
         }
+      },{enableHighAccuracy:false,maximumAge:30000,timeout:30000});
+    }
+  },{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
+}
 
-        function analyzeFrame() {
-            if (video.readyState !== video.HAVE_ENOUGH_DATA) return;
+// ========== COMPASS ==========
+var compassGranted=false;
+function initCompass(){
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+    // iOS: needs user gesture — request on first touch AND on compass click
+    requestCompassPermission();
+  }else{
+    window.addEventListener('deviceorientation',handleOrientation);
+    compassGranted=true;
+  }
+}
+function requestCompassPermission(){
+  if(compassGranted) return;
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+    DeviceOrientationEvent.requestPermission().then(function(state){
+      if(state==='granted'){compassGranted=true;window.addEventListener('deviceorientation',handleOrientation);}
+    }).catch(function(){});
+  }
+}
+function handleOrientation(e){
+  if(e.webkitCompassHeading!==undefined) deviceHeading=e.webkitCompassHeading;
+  else if(e.alpha!==null) deviceHeading=(360-e.alpha)%360;
+  updateNavPanel();
+  updateFloatingCompass();
+  // Rotate map with compass during navigation
+  if(navFollowMode&&navTarget&&glMap&&deviceHeading!==null){
+    glMap.easeTo({bearing:deviceHeading,duration:300});
+    updateNavMarker();
+  }
+}
+initCompass();
 
-            try {
-                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                const data = imageData.data;
+// ========== CAMERA ==========
+var camRetries=0;
+var isNativeApp=!!(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.nativeLiveCamera);
+var isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
+var isNonHTTP=location.protocol!=='https:'&&location.protocol!=='http:';
+var liveCam=document.getElementById('live-cam');
+var liveCamCtx=liveCam.getContext('2d');
+var lastNativeFrame=null;
+var nativeLive=false;
 
-                let edgeCount = 0;
-                // نبحث عن التباين العالي (التشققات)
-                for (let i = 0; i < data.length; i += 4) {
-                    const r = data[i], g = data[i+1], b = data[i+2];
-                    // إذا فيه اختلاف كبير بين الألوان (يعني حافة أو تشقق)
-                    if (Math.abs(r - g) > 40 || Math.abs(g - b) > 40 || Math.abs(r - b) > 40) {
-                        edgeCount++;
-                    }
-                }
+// Native LIVE camera — receives continuous frames from AVCaptureSession
+window.nativeCameraReady=function(){
+  vid.style.display='none';
+  liveCam.style.display='block';
+  document.getElementById('cam-fb').style.display='none';
+  camOK=true;nativeLive=true;
+  resPanel.style.display='block';
+  startScan();
+};
+window.nativeCameraFrame=function(dataUrl){
+  var img=new Image();
+  img.onload=function(){
+    liveCam.width=img.width;liveCam.height=img.height;
+    liveCamCtx.drawImage(img,0,0);
+    lastNativeFrame=img;
+  };
+  img.src=dataUrl;
+};
 
-                // 160x120 = 19200 بكسل، لو التشققات أكثر من 15% نعتبرها أرض متشققة
-                if (edgeCount > 2880) {
-                    result.innerHTML = "🔴 يوجد تشققات محتملة! ابحث حولك.";
-                    result.className = "red";
-                } else {
-                    result.innerHTML = "🟢 الأرض مستوية، واصل المسير...";
-                    result.className = "green";
-                }
-            } catch (e) {
-                console.log("خطأ في التحليل:", e);
-            }
+// Native single-photo callback (gallery)
+window.nativeCameraCallback=function(dataUrl){
+  var img=new Image();
+  img.onload=function(){
+    cvs.width=img.width;cvs.height=img.height;
+    ctx.drawImage(img,0,0);
+    camOK=true;
+    var r=analyze();showRes(r);resPanel.style.display='block';
+    var tc=document.createElement('canvas');tc.width=120;tc.height=90;
+    tc.getContext('2d').drawImage(img,0,0,120,90);
+    r.thumb=tc.toDataURL('image/jpeg',0.6);
+    r.time=Date.now();r.lat=gLat;r.lng=gLng;
+    hist.unshift(r);if(hist.length>50)hist.pop();
+    try{localStorage.setItem('trf_hist2',JSON.stringify(hist));}catch(ex){}
+    showMsg('تم تحليل الصورة وحفظ النتيجة');
+  };
+  img.src=dataUrl;
+};
+window.nativeCameraError=function(msg){
+  showMsg(msg);
+};
+
+function startCam(){
+  // Native app: use AVCaptureSession live streaming
+  if(isNativeApp){
+    try{window.webkit.messageHandlers.nativeLiveCamera.postMessage('start');}catch(e){fallbackCam();}
+    return;
+  }
+  // Web: try getUserMedia (works on https only)
+  if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+    var constraints={video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false};
+    navigator.mediaDevices.getUserMedia(constraints).then(function(s){
+      stream=s;vid.srcObject=s;vid.play();camOK=true;camRetries=0;
+      document.getElementById('cam-fb').style.display='none';
+      vid.style.display='block';resPanel.style.display='block';
+    }).catch(function(err){
+      if(camRetries<1){
+        camRetries++;
+        navigator.mediaDevices.getUserMedia({video:true,audio:false}).then(function(s){
+          stream=s;vid.srcObject=s;vid.play();camOK=true;
+          document.getElementById('cam-fb').style.display='none';
+          vid.style.display='block';resPanel.style.display='block';
+        }).catch(function(){fallbackCam();});
+      }else{fallbackCam();}
+    });
+    return;
+  }
+  fallbackCam();
+}
+function fallbackCam(){
+  vid.style.display='none';camOK=true;resPanel.style.display='block';
+  var fb=document.getElementById('cam-fb');fb.style.display='flex';
+  document.getElementById('cam-fb-msg').innerHTML='الكاميرا غير متاحة<br>اضغط لاختيار صورة من المعرض';
+}
+
+document.getElementById('f-input').addEventListener('change',function(e){
+  var f=e.target.files[0];if(!f)return;
+  var img=new Image();
+  img.onload=function(){
+    cvs.width=img.width;cvs.height=img.height;
+    ctx.drawImage(img,0,0);
+    var r=analyze();showRes(r);resPanel.style.display='block';
+    var tc=document.createElement('canvas');tc.width=120;tc.height=90;
+    tc.getContext('2d').drawImage(img,0,0,120,90);
+    r.thumb=tc.toDataURL('image/jpeg',0.6);
+    r.time=Date.now();r.lat=gLat;r.lng=gLng;
+    hist.unshift(r);if(hist.length>50)hist.pop();
+    try{localStorage.setItem('trf_hist2',JSON.stringify(hist));}catch(ex){}
+    showMsg('تم حفظ النتيجة');
+  };
+  img.src=URL.createObjectURL(f);
+});
+
+// Camera file input handler (capture="environment" opens native camera on iOS)
+document.getElementById('f-cam-input').addEventListener('change',function(e){
+  var f=e.target.files[0];if(!f)return;
+  var img=new Image();
+  img.onload=function(){
+    cvs.width=img.width;cvs.height=img.height;
+    ctx.drawImage(img,0,0);
+    var r=analyze();showRes(r);resPanel.style.display='block';
+    var tc=document.createElement('canvas');tc.width=120;tc.height=90;
+    tc.getContext('2d').drawImage(img,0,0,120,90);
+    r.thumb=tc.toDataURL('image/jpeg',0.6);
+    r.time=Date.now();r.lat=gLat;r.lng=gLng;
+    hist.unshift(r);if(hist.length>50)hist.pop();
+    try{localStorage.setItem('trf_hist2',JSON.stringify(hist));}catch(ex){}
+    showMsg('تم تحليل الصورة وحفظ النتيجة');
+  };
+  img.src=URL.createObjectURL(f);
+  e.target.value='';
+});
+
+// iOS WebView camera/gallery buttons
+document.getElementById('btn-ios-cam').addEventListener('click',function(){document.getElementById('f-cam-input').click();});
+document.getElementById('btn-ios-gal').addEventListener('click',function(){document.getElementById('f-input').click();});
+
+// ========== FLASH ==========
+document.getElementById('btn-flash').addEventListener('click',function(){
+  if(!stream)return;
+  var tk=stream.getVideoTracks()[0];
+  if(tk.getCapabilities){
+    var caps=tk.getCapabilities();
+    if(caps&&caps.torch){
+      flashOn=!flashOn;
+      tk.applyConstraints({advanced:[{torch:flashOn}]});
+      document.getElementById('btn-flash').style.background=flashOn?'rgba(196,149,74,.35)':'rgba(255,255,255,.08)';
+    }
+  }
+});
+
+// ========== SCAN ==========
+document.getElementById('btn-scan').addEventListener('click',function(){
+  if(!nativeLive&&isIOS&&isNonHTTP){document.getElementById('f-cam-input').click();return;}
+  if(scanning)stopScan();else startScan();
+});
+function startScan(){
+  if(!camOK)return;scanning=true;
+  document.getElementById('btn-scan').classList.add('on');
+  document.getElementById('scan-ico').innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" style="width:24px;height:24px"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+  document.getElementById('scan-fx').classList.add('scanning');
+  resPanel.style.display='block';doScan();scanTmr=setInterval(doScan,2000);
+}
+function stopScan(){
+  scanning=false;
+  document.getElementById('btn-scan').classList.remove('on');
+  document.getElementById('scan-ico').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:24px;height:24px"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>';
+  document.getElementById('scan-fx').classList.remove('scanning');
+  if(scanTmr){clearInterval(scanTmr);scanTmr=null;}
+}
+function doScan(){
+  if(!camOK||!scanning)return;
+  if(lastNativeFrame){
+    cvs.width=lastNativeFrame.width;cvs.height=lastNativeFrame.height;
+    ctx.drawImage(lastNativeFrame,0,0);
+  }else{
+    cvs.width=vid.videoWidth||640;cvs.height=vid.videoHeight||480;
+    ctx.drawImage(vid,0,0);
+  }
+  showRes(analyze());
+}
+
+// ========== CAPTURE ==========
+document.getElementById('btn-cap').addEventListener('click',function(){
+  if(!camOK)return;
+  if(lastNativeFrame){
+    cvs.width=lastNativeFrame.width;cvs.height=lastNativeFrame.height;
+    ctx.drawImage(lastNativeFrame,0,0);
+  }else if(!nativeLive&&isIOS&&isNonHTTP){
+    document.getElementById('f-cam-input').click();return;
+  }else{
+    cvs.width=vid.videoWidth||640;cvs.height=vid.videoHeight||480;
+    ctx.drawImage(vid,0,0);
+  }
+  var r=analyze();showRes(r);
+  var tc=document.createElement('canvas');tc.width=120;tc.height=90;
+  if(lastNativeFrame){tc.getContext('2d').drawImage(lastNativeFrame,0,0,120,90);}
+  else{tc.getContext('2d').drawImage(vid,0,0,120,90);}
+  r.thumb=tc.toDataURL('image/jpeg',0.6);
+  r.time=Date.now();r.lat=gLat;r.lng=gLng;
+  hist.unshift(r);if(hist.length>50)hist.pop();
+  try{localStorage.setItem('trf_hist2',JSON.stringify(hist));}catch(ex){}
+  if(navigator.vibrate)navigator.vibrate([80,40,80]);
+  showMsg('تم الحفظ في السجل');
+});
+
+// ========== ANALYSIS ENGINE v4 ==========
+function analyze(){
+  var w=cvs.width,h=cvs.height;
+  var imgD=ctx.getImageData(0,0,w,h);
+  var d=imgD.data;
+  var N=w*h;
+
+  var gray=new Float32Array(N);
+  for(var i=0;i<N;i++){var j=i*4;gray[i]=0.299*d[j]+0.587*d[j+1]+0.114*d[j+2];}
+
+  var mag=new Float32Array(N);
+  var maxMag=1;
+  for(var y=1;y<h-1;y++){
+    for(var x=1;x<w-1;x++){
+      var idx=y*w+x;
+      var gx=(-gray[(y-1)*w+x-1]+gray[(y-1)*w+x+1]-2*gray[y*w+x-1]+2*gray[y*w+x+1]-gray[(y+1)*w+x-1]+gray[(y+1)*w+x+1]);
+      var gy2=(-gray[(y-1)*w+x-1]-2*gray[(y-1)*w+x]-gray[(y-1)*w+x+1]+gray[(y+1)*w+x-1]+2*gray[(y+1)*w+x]+gray[(y+1)*w+x+1]);
+      mag[idx]=Math.sqrt(gx*gx+gy2*gy2);
+      if(mag[idx]>maxMag)maxMag=mag[idx];
+    }
+  }
+  var edgeTh=maxMag*0.15;
+
+  var step=2;
+  var groundPx=0,greenPx=0,artificialPx=0,totalPx=0;
+  var veryBrightPx=0,veryDarkPx=0;
+
+  for(var y=0;y<h;y+=step){
+    for(var x=0;x<w;x+=step){
+      var j=(y*w+x)*4;
+      var r=d[j],g=d[j+1],b=d[j+2];
+      totalPx++;
+      var mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+      var sat=mx>0?(mx-mn)/mx:0;
+      var lum=(r+g+b)/3;
+
+      var isGround=false;
+      if(r>60&&r<245&&g>45&&g<225&&b>20&&b<190&&r>=g-10&&(r-b)>-5&&sat<0.65&&lum>35&&lum<220) isGround=true;
+      if(!isGround&&sat<0.2&&lum>50&&lum<200) isGround=true;
+      if(!isGround&&lum>25&&lum<80&&sat<0.35) isGround=true;
+
+      var isGreen=(g>60&&g>r*0.85&&g>b+10&&sat>0.15&&lum>30&&lum<210);
+      var isArtificial=false;
+      if(sat>0.45&&!isGreen){
+        if(b>r+30||(r>170&&g<r*0.45)||(b>130&&r>130&&g<100)) isArtificial=true;
+      }
+      if(isGround) groundPx++;
+      if(isGreen) greenPx++;
+      if(isArtificial) artificialPx++;
+      if(r>248&&g>248&&b>248) veryBrightPx++;
+      if(r<15&&g<15&&b<15) veryDarkPx++;
+    }
+  }
+
+  var groundRatio=groundPx/totalPx;
+  var greenRatio=greenPx/totalPx;
+  var naturalRatio=(groundPx+greenPx)/totalPx;
+  var artificialRatio=artificialPx/totalPx;
+  var extremeRatio=(veryBrightPx+veryDarkPx)/totalPx;
+
+  var GN=10;
+  var cellW=Math.floor(w/GN),cellH=Math.floor(h/GN);
+  var cellData=[];
+
+  for(var gy=0;gy<GN;gy++){
+    for(var gx=0;gx<GN;gx++){
+      var cNatural=0,cTotal=0,cEdge=0,cGreen=0;
+      for(var cy=0;cy<cellH;cy+=3){
+        for(var cx=0;cx<cellW;cx+=3){
+          var px=gy*cellH+cy,py=gx*cellW+cx;
+          if(px>=h||py>=w)continue;
+          var j2=(px*w+py)*4;
+          var r2=d[j2],g2=d[j2+1],b2=d[j2+2];
+          var mx2=Math.max(r2,g2,b2),mn2=Math.min(r2,g2,b2);
+          var sat2=mx2>0?(mx2-mn2)/mx2:0;
+          var lum2=(r2+g2+b2)/3;
+          cTotal++;
+          var isG2=false;
+          if(r2>60&&r2<245&&g2>45&&g2<225&&b2>20&&b2<190&&r2>=g2-10&&(r2-b2)>-5&&sat2<0.65&&lum2>35&&lum2<220) isG2=true;
+          if(!isG2&&sat2<0.2&&lum2>50&&lum2<200) isG2=true;
+          if(!isG2&&lum2>25&&lum2<80&&sat2<0.35) isG2=true;
+          var isGr2=(g2>60&&g2>r2*0.85&&g2>b2+10&&sat2>0.15&&lum2>30&&lum2<210);
+          if(isG2||isGr2) cNatural++;
+          if(isGr2) cGreen++;
+          if(mag[px*w+py]>edgeTh) cEdge++;
         }
+      }
+      if(cTotal===0)cTotal=1;
+      cellData.push({naturalRatio:cNatural/cTotal,edgeRatio:cEdge/cTotal,greenRatio:cGreen/cTotal});
+    }
+  }
 
-        startCamera();
-    </script>
+  var isObjCell=[];
+  for(var i=0;i<cellData.length;i++) isObjCell.push(cellData[i].naturalRatio<0.25&&cellData[i].greenRatio<0.1);
+
+  var visited=[];
+  for(var i=0;i<GN*GN;i++) visited.push(false);
+  var maxBlob=0;
+  for(var i=0;i<GN*GN;i++){
+    if(!isObjCell[i]||visited[i])continue;
+    var blobSize=0;var stack=[i];
+    while(stack.length){
+      var ci=stack.pop();
+      if(visited[ci])continue;
+      visited[ci]=true;blobSize++;
+      var cx2=ci%GN,cy2=Math.floor(ci/GN);
+      var dirs=[[0,1],[0,-1],[1,0],[-1,0]];
+      for(var di=0;di<dirs.length;di++){
+        var nx=cx2+dirs[di][0],ny=cy2+dirs[di][1];
+        if(nx>=0&&nx<GN&&ny>=0&&ny<GN){
+          var ni=ny*GN+nx;
+          if(isObjCell[ni]&&!visited[ni])stack.push(ni);
+        }
+      }
+    }
+    if(blobSize>maxBlob)maxBlob=blobSize;
+  }
+  var objPenalty=maxBlob>=(GN*GN*0.08)?Math.min(maxBlob/(GN*GN*0.15),1):0;
+
+  var edgeRatios=[];
+  for(var i=0;i<cellData.length;i++) edgeRatios.push(cellData[i].edgeRatio);
+
+  var crackCandidates=0;
+  for(var i=0;i<cellData.length;i++){
+    if(cellData[i].naturalRatio>0.3&&cellData[i].edgeRatio>0.015&&cellData[i].edgeRatio<0.30) crackCandidates++;
+  }
+
+  var textureCells=0;
+  for(var i=0;i<cellData.length;i++){if(cellData[i].edgeRatio>0.40)textureCells++;}
+
+  var eMean=0;
+  for(var i=0;i<edgeRatios.length;i++) eMean+=edgeRatios[i];
+  eMean/=edgeRatios.length;
+  var eVar=0;
+  for(var i=0;i<edgeRatios.length;i++) eVar+=(edgeRatios[i]-eMean)*(edgeRatios[i]-eMean);
+  eVar/=edgeRatios.length;
+
+  var varScore;
+  if(eVar<0.0005) varScore=0.15;
+  else if(eVar<0.0015) varScore=0.5;
+  else if(eVar<0.008) varScore=1.0;
+  else if(eVar<0.018) varScore=0.7;
+  else varScore=0.3;
+
+  var edgeDensityPenalty=1.0;
+  if(eMean>0.35) edgeDensityPenalty=0.1;
+  else if(eMean>0.25) edgeDensityPenalty=0.4;
+  else if(eMean>0.18) edgeDensityPenalty=0.7;
+
+  var crackScore=Math.min(crackCandidates/(GN*GN)*2.2,1)*varScore*edgeDensityPenalty;
+
+  var soilScore=Math.min(naturalRatio*1.3,1);
+  if(artificialRatio>0.15) soilScore*=0.15;
+  else if(artificialRatio>0.08) soilScore*=0.4;
+  else if(artificialRatio>0.04) soilScore*=0.7;
+  if(extremeRatio>0.15) soilScore*=0.4;
+  if(textureCells>GN*GN*0.45) soilScore*=0.2;
+
+  var vegBonus=0;
+  if(greenRatio>0.03&&greenRatio<0.5){
+    vegBonus=Math.min(greenRatio*8,0.6);
+    var greenCells=0;
+    for(var i=0;i<cellData.length;i++){if(cellData[i].greenRatio>0.05) greenCells++;}
+    var greenSpread=greenCells/(GN*GN);
+    if(greenSpread>0.1&&greenSpread<0.6) vegBonus*=1.3;
+  }
+
+  var soilBright=[];
+  for(var y=0;y<h;y+=step*2){
+    for(var x=0;x<w;x+=step*2){
+      var j=(y*w+x)*4;
+      var r=d[j],g=d[j+1],b=d[j+2];
+      var lum=(r+g+b)/3;
+      var sat3=Math.max(r,g,b)>0?(Math.max(r,g,b)-Math.min(r,g,b))/Math.max(r,g,b):0;
+      if(sat3<0.5&&lum>30&&lum<220) soilBright.push(gray[y*w+x]);
+    }
+  }
+  var moistScore=0;
+  if(soilBright.length>10){
+    var meanB=0;
+    for(var i=0;i<soilBright.length;i++) meanB+=soilBright[i];
+    meanB/=soilBright.length;
+    var sdB=0;
+    for(var i=0;i<soilBright.length;i++) sdB+=(soilBright[i]-meanB)*(soilBright[i]-meanB);
+    sdB=Math.sqrt(sdB/soilBright.length);
+    moistScore=Math.min(Math.max((sdB-8)/35,0),1);
+  }
+
+  var swellScore=0;
+  var regions=5;var radialHits=0;
+  for(var ry=1;ry<regions-1;ry++){
+    for(var rx=1;rx<regions-1;rx++){
+      var cxp=Math.floor((rx+0.5)*w/regions);
+      var cyp=Math.floor((ry+0.5)*h/regions);
+      var rSize=Math.min(w,h)/(regions*2);
+      if(cxp<rSize||cxp>=w-rSize||cyp<rSize||cyp>=h-rSize)continue;
+      var centerBright=0,edgeBright2=0,cCnt=0,eCnt=0;
+      var third=Math.floor(rSize/3);
+      for(var dy=-third;dy<=third;dy+=3){
+        for(var dx=-third;dx<=third;dx+=3){
+          var yy=cyp+dy,xx=cxp+dx;
+          if(yy>=0&&yy<h&&xx>=0&&xx<w){centerBright+=gray[yy*w+xx];cCnt++;}
+        }
+      }
+      for(var angle=0;angle<6.28;angle+=0.5){
+        var ex=Math.round(cxp+Math.cos(angle)*rSize);
+        var ey=Math.round(cyp+Math.sin(angle)*rSize);
+        if(ex>=0&&ex<w&&ey>=0&&ey<h){edgeBright2+=gray[ey*w+ex];eCnt++;}
+      }
+      if(cCnt>0&&eCnt>0){
+        var diff=(centerBright/cCnt)-(edgeBright2/eCnt);
+        if(diff>4&&diff<45) radialHits++;
+      }
+    }
+  }
+  swellScore=Math.min(radialHits/3,1);
+
+  var raw=(crackScore*0.35)+(soilScore*0.25)+(moistScore*0.10)+(swellScore*0.15)+(vegBonus*0.15);
+  if(naturalRatio<0.25) raw=Math.min(raw,0.10);
+  if(objPenalty>0.6) raw=Math.min(raw,0.15);
+  else if(objPenalty>0.2) raw*=(1-objPenalty*0.6);
+  if(artificialRatio>0.20) raw=Math.min(raw,0.10);
+
+  var confidence=Math.max(0,Math.min(Math.round(raw*100),100));
+
+  var reasons=[];
+  if(crackScore>0.3) reasons.push('تشققات مكتشفة');
+  if(soilScore>0.5) reasons.push('تربة مناسبة');
+  if(moistScore>0.4) reasons.push('رطوبة جيدة');
+  if(swellScore>0.3) reasons.push('انتفاخ محتمل');
+  if(vegBonus>0.1) reasons.push('نباتات فقع');
+  if(objPenalty>0.3) reasons.push('كائن غريب');
+  if(naturalRatio<0.4) reasons.push('تربة غير كافية');
+  if(artificialRatio>0.08) reasons.push('ألوان صناعية');
+
+  return{confidence:confidence,crack:Math.round(crackScore*100),soil:Math.round(soilScore*100),moist:Math.round(moistScore*100),swell:Math.round(Math.min((swellScore+vegBonus)*100,100)),reason:reasons.join(' • ')};
+}
+
+// ========== SHOW RESULT ==========
+var lastAlert=0;
+function showRes(r){
+  document.getElementById('res-pct').textContent=r.confidence+'%';
+  var tag=document.getElementById('res-tag');
+  var reasonEl=document.getElementById('res-reason');
+  if(r.confidence>=55){
+    resPanel.className='lv-high';
+    tag.textContent='منطقة محتملة!';
+    tag.style.cssText='background:var(--green-bg);color:var(--green)';
+    document.getElementById('res-pct').style.color='var(--green)';
+    if(Date.now()-lastAlert>12000){
+      lastAlert=Date.now();
+      if(navigator.vibrate)navigator.vibrate([200,100,200,100,300]);
+      showMsg('منطقة فقع محتملة! '+r.confidence+'%');
+    }
+  }else if(r.confidence>=30){
+    resPanel.className='lv-mid';
+    tag.textContent='تحتاج تدقيق';
+    tag.style.cssText='background:var(--amber-bg);color:var(--amber)';
+    document.getElementById('res-pct').style.color='var(--amber)';
+  }else{
+    resPanel.className='lv-low';
+    tag.textContent='غير مناسبة';
+    tag.style.cssText='background:var(--red-bg);color:var(--red)';
+    document.getElementById('res-pct').style.color='var(--red)';
+  }
+  if(r.reason){reasonEl.textContent=r.reason;reasonEl.style.display='block';}
+  else{reasonEl.style.display='none';}
+  document.getElementById('b-crack').style.width=r.crack+'%';
+  document.getElementById('v-crack').textContent=r.crack+'%';
+  document.getElementById('b-soil').style.width=r.soil+'%';
+  document.getElementById('v-soil').textContent=r.soil+'%';
+  document.getElementById('b-moist').style.width=r.moist+'%';
+  document.getElementById('v-moist').textContent=r.moist+'%';
+  document.getElementById('b-swell').style.width=r.swell+'%';
+  document.getElementById('v-swell').textContent=r.swell+'%';
+}
+
+function showMsg(msg){toastEl.textContent=msg;toastEl.classList.add('show');setTimeout(function(){toastEl.classList.remove('show');},3000);}
+
+// ========== HISTORY ==========
+function renderHist(){
+  var box=document.getElementById('hist-box');
+  if(hist.length===0){
+    box.innerHTML='<div class="empty-st"><div class="es-ico" style="font-size:0"><svg viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="1.5" style="width:40px;height:40px"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h6M9 11h6M9 15h4"/></svg></div><p>لا يوجد سجل بعد<br>ابدأ المسح واحفظ النتائج</p></div>';
+    return;
+  }
+  var html='';
+  for(var i=0;i<hist.length;i++){
+    var h=hist[i];
+    var dt=new Date(h.time);
+    var ds=dt.toLocaleDateString('ar-SA')+' '+dt.toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'});
+    var col=h.confidence>=55?'var(--green)':h.confidence>=30?'var(--amber)':'var(--red)';
+    var loc=h.lat?h.lat.toFixed(4)+', '+h.lng.toFixed(4):'بدون موقع';
+    html+='<div class="hi">';
+    html+=h.thumb?'<img class="hi-img" src="'+h.thumb+'">':'<div class="hi-img-ph" style="font-weight:900;color:var(--gold)">ف</div>';
+    html+='<div class="hi-body"><div class="hi-row1"><span class="hi-pct" style="color:'+col+'">'+h.confidence+'%</span><span class="hi-date">'+ds+'</span></div><div class="hi-loc">'+loc+'</div></div>';
+    html+='<button class="hi-del" data-idx="'+i+'">✕</button></div>';
+  }
+  html+='<button class="clear-btn" id="clear-all-hist">مسح كل السجل</button>';
+  box.innerHTML=html;
+  var delBtns=box.querySelectorAll('.hi-del');
+  for(var i=0;i<delBtns.length;i++){
+    (function(btn){btn.addEventListener('click',function(e){
+      e.stopPropagation();var idx=parseInt(btn.getAttribute('data-idx'));
+      hist.splice(idx,1);try{localStorage.setItem('trf_hist2',JSON.stringify(hist));}catch(ex){}renderHist();
+    });})(delBtns[i]);
+  }
+  var clearBtn=document.getElementById('clear-all-hist');
+  if(clearBtn){clearBtn.addEventListener('click',function(){
+    if(!confirm('هل تريد مسح كل السجل؟'))return;
+    hist=[];try{localStorage.setItem('trf_hist2',JSON.stringify(hist));}catch(ex){}renderHist();
+  });}
+}
+
+// ========== MAP / LOCATIONS ==========
+var LOCS=[
+  // ===== مناطق الفقع (34) =====
+  {name:'حفر الباطن',region:'المنطقة الشرقية',lat:28.43,lng:45.96,cat:'truffle',desc:'أشهر منطقة فقع'},
+  {name:'رفحاء',region:'الحدود الشمالية',lat:29.62,lng:43.49,cat:'truffle',desc:'منطقة فقع غنية'},
+  {name:'عرعر',region:'الحدود الشمالية',lat:30.98,lng:41.04,cat:'truffle',desc:'فقع شمالي'},
+  {name:'سكاكا',region:'الجوف',lat:29.97,lng:40.21,cat:'truffle',desc:'فقع الجوف'},
+  {name:'القريات',region:'الجوف',lat:31.33,lng:37.37,cat:'truffle',desc:'شمال الجوف'},
+  {name:'تبوك',region:'تبوك',lat:28.38,lng:36.57,cat:'truffle',desc:'فقع شمالي غربي'},
+  {name:'حائل',region:'حائل',lat:27.52,lng:41.69,cat:'truffle',desc:'النفود الكبير'},
+  {name:'بريدة',region:'القصيم',lat:26.33,lng:43.97,cat:'truffle',desc:'وسط القصيم'},
+  {name:'عنيزة',region:'القصيم',lat:26.08,lng:43.99,cat:'truffle',desc:'جنوب القصيم'},
+  {name:'الدهناء',region:'الرياض',lat:25.00,lng:46.50,cat:'truffle',desc:'صحراء الدهناء'},
+  {name:'الأفلاج',region:'الرياض',lat:22.29,lng:46.73,cat:'truffle',desc:'جنوب الرياض'},
+  {name:'الدوادمي',region:'الرياض',lat:24.50,lng:44.40,cat:'truffle',desc:'غرب الرياض'},
+  {name:'ثادق',region:'الرياض',lat:25.30,lng:45.86,cat:'truffle',desc:'شمال شرق الرياض'},
+  {name:'شقراء',region:'الرياض',lat:25.24,lng:45.25,cat:'truffle',desc:'وسط نجد'},
+  {name:'رماح',region:'الرياض',lat:25.57,lng:45.50,cat:'truffle',desc:'شمال الرياض'},
+  {name:'النعيرية',region:'المنطقة الشرقية',lat:27.47,lng:48.48,cat:'truffle',desc:'شمال الشرقية'},
+  {name:'الزلفي',region:'الرياض',lat:26.30,lng:44.82,cat:'truffle',desc:'شمال الرياض'},
+  {name:'ضرية',region:'القصيم',lat:24.72,lng:42.78,cat:'truffle',desc:'جنوب غرب القصيم'},
+  {name:'الصمان',region:'المنطقة الشرقية',lat:25.80,lng:48.50,cat:'truffle',desc:'أشهر منطقة فقع بالمملكة'},
+  {name:'الدبدبة',region:'المنطقة الشرقية',lat:28.80,lng:46.80,cat:'truffle',desc:'شرق حفر الباطن — فقع ممتاز'},
+  {name:'حريملاء',region:'الرياض',lat:25.13,lng:46.13,cat:'truffle',desc:'شعاب حريملاء مشهورة بالفقع'},
+  {name:'تمير',region:'الرياض',lat:25.70,lng:45.87,cat:'truffle',desc:'شمال الرياض — فقع سدير'},
+  {name:'المجمعة',region:'الرياض',lat:25.90,lng:45.35,cat:'truffle',desc:'عاصمة سدير — فقع غني'},
+  {name:'القصب',region:'الرياض',lat:25.15,lng:45.00,cat:'truffle',desc:'شمال غرب الرياض'},
+  {name:'الحريق',region:'الرياض',lat:23.95,lng:46.12,cat:'truffle',desc:'جنوب الرياض — فقع الحريق'},
+  {name:'القرنة',region:'الرياض',lat:24.60,lng:44.80,cat:'truffle',desc:'شرق الدوادمي — منطقة فقع مشهورة'},
+  {name:'جمران',region:'الرياض',lat:24.70,lng:44.60,cat:'truffle',desc:'شمال الدوادمي'},
+  {name:'عبلة',region:'الرياض',lat:24.55,lng:44.50,cat:'truffle',desc:'قرب الدوادمي — فقع وفير'},
+  {name:'الحجرة',region:'الحدود الشمالية',lat:29.50,lng:46.50,cat:'truffle',desc:'شمال شرق المملكة — فقع ممتاز'},
+  {name:'الخفجي',region:'المنطقة الشرقية',lat:28.44,lng:48.49,cat:'truffle',desc:'شمال الشرقية على الساحل'},
+  {name:'سامودة',region:'الحدود الشمالية',lat:29.30,lng:46.30,cat:'truffle',desc:'شمال شرق — فقع بري'},
+  {name:'أم قليب',region:'المنطقة الشرقية',lat:25.60,lng:48.80,cat:'truffle',desc:'الصمان — فقع كبير'},
+  {name:'الرويضة',region:'الرياض',lat:25.80,lng:45.50,cat:'truffle',desc:'منطقة سدير — فقع سدير'},
+
+  // ===== فياض وروضات (25) =====
+  {name:'روضة خريم',region:'الرياض',lat:25.40,lng:47.30,cat:'faydah',desc:'محمية ملكية مشهورة بالفقع'},
+  {name:'روضة نورة',region:'الرياض',lat:24.85,lng:46.72,cat:'faydah',desc:'شمال الرياض'},
+  {name:'روضة التنهاة',region:'حائل',lat:27.03,lng:40.23,cat:'faydah',desc:'روضة واسعة — محمية طبيعية'},
+  {name:'فيضة المسيعيد',region:'القصيم',lat:26.50,lng:44.00,cat:'faydah',desc:'فيضة القصيم'},
+  {name:'فيضة البيضاء',region:'حائل',lat:27.00,lng:43.50,cat:'faydah',desc:'فيضة حائل'},
+  {name:'روضة الخفس',region:'الرياض',lat:25.00,lng:47.00,cat:'faydah',desc:'شرق الرياض'},
+  {name:'فيضة الشعبة',region:'القصيم',lat:26.80,lng:43.80,cat:'faydah',desc:'شمال القصيم'},
+  {name:'فيضة أم الذيابة',region:'حائل',lat:27.30,lng:42.00,cat:'faydah',desc:'جنوب غرب حائل'},
+  {name:'روضة العكرشية',region:'الرياض',lat:24.95,lng:46.30,cat:'faydah',desc:'قرب الرياض'},
+  {name:'روضة المازمية',region:'الرياض',lat:24.60,lng:46.50,cat:'faydah',desc:'جنوب الرياض'},
+  {name:'روضة الحبل',region:'القصيم',lat:26.20,lng:44.20,cat:'faydah',desc:'جنوب القصيم'},
+  {name:'فيضة الصرو',region:'حائل',lat:27.80,lng:41.50,cat:'faydah',desc:'شمال حائل'},
+  {name:'فيضة صلفيق',region:'حائل',lat:29.96,lng:42.72,cat:'faydah',desc:'شمال حائل'},
+  {name:'روضة الحسو',region:'الرياض',lat:24.80,lng:47.10,cat:'faydah',desc:'شرق الرياض'},
+  {name:'فيضة أم غار',region:'حائل',lat:29.66,lng:43.11,cat:'faydah',desc:'منطقة حائل'},
+  {name:'فيضة العشر',region:'حائل',lat:28.80,lng:42.50,cat:'faydah',desc:'شمال غرب حائل'},
+  {name:'فيضة السر',region:'القصيم',lat:26.20,lng:43.50,cat:'faydah',desc:'جنوب غرب القصيم'},
+  {name:'فيضة الحفنة',region:'حائل',lat:28.00,lng:41.80,cat:'faydah',desc:'شمال شرق حائل'},
+  {name:'روضة سدير',region:'الرياض',lat:25.80,lng:45.70,cat:'faydah',desc:'منطقة سدير — مشهورة بالربيع'},
+  {name:'روضة الجواء',region:'القصيم',lat:26.50,lng:43.50,cat:'faydah',desc:'جنوب غرب القصيم'},
+  {name:'فيضة البعايث',region:'حائل',lat:27.80,lng:42.30,cat:'faydah',desc:'شرق حائل'},
+  {name:'روضة قرية العليا',region:'الرياض',lat:25.90,lng:45.90,cat:'faydah',desc:'شمال شرق الرياض'},
+  {name:'فيضة الخرمة',region:'القصيم',lat:26.60,lng:43.20,cat:'faydah',desc:'غرب القصيم'},
+  {name:'روضة المحمل',region:'حائل',lat:27.50,lng:41.40,cat:'faydah',desc:'جنوب حائل'},
+
+  // ===== أودية (27) =====
+  {name:'وادي الرمة',region:'القصيم',lat:26.00,lng:42.00,cat:'wadi',desc:'أطول وادي — 600 كم',terrain:'ردمية'},
+  {name:'وادي الباطن',region:'المنطقة الشرقية',lat:28.50,lng:45.50,cat:'wadi',desc:'وادي حفر الباطن',terrain:'ردمية'},
+  {name:'وادي حنيفة',region:'الرياض',lat:24.63,lng:46.72,cat:'wadi',desc:'وادي الرياض الرئيسي — 120 كم',terrain:'زقلة'},
+  {name:'وادي الدواسر',region:'الرياض',lat:20.49,lng:44.73,cat:'wadi',desc:'جنوب نجد',terrain:'ردمية'},
+  {name:'وادي السرحان',region:'الجوف',lat:30.50,lng:38.00,cat:'wadi',desc:'وادي شمالي كبير',terrain:'نفود'},
+  {name:'وادي تثليث',region:'عسير',lat:19.50,lng:44.20,cat:'wadi',desc:'جنوب المملكة',terrain:'زقلة'},
+  {name:'وادي بيشة',region:'عسير',lat:20.00,lng:42.60,cat:'wadi',desc:'155 كم في عسير',terrain:'زقلة'},
+  {name:'وادي الجرير',region:'القصيم',lat:25.80,lng:43.20,cat:'wadi',desc:'رافد وادي الرمة',terrain:'ردمية'},
+  {name:'وادي حبونة',region:'نجران',lat:18.50,lng:44.00,cat:'wadi',desc:'وادي نجران',terrain:'زقلة'},
+  {name:'وادي فاطمة',region:'مكة',lat:21.70,lng:39.80,cat:'wadi',desc:'غرب مكة',terrain:'زقلة'},
+  {name:'وادي نعام',region:'الرياض',lat:23.50,lng:45.50,cat:'wadi',desc:'جنوب الرياض',terrain:'نفود'},
+  {name:'وادي العقيق',region:'المدينة',lat:24.47,lng:39.60,cat:'wadi',desc:'وادي المدينة',terrain:'زقلة'},
+  {name:'وادي المياه',region:'القصيم',lat:26.10,lng:43.00,cat:'wadi',desc:'جنوب القصيم',terrain:'ردمية'},
+  {name:'وادي أبو علي',region:'المنطقة الشرقية',lat:27.00,lng:49.00,cat:'wadi',desc:'شرق السعودية',terrain:'ردمية'},
+  {name:'وادي لبن',region:'الرياض',lat:24.60,lng:46.58,cat:'wadi',desc:'رافد وادي حنيفة الغربي',terrain:'ردمية'},
+  {name:'وادي نمار',region:'الرياض',lat:24.57,lng:46.62,cat:'wadi',desc:'متنزه وسد نمار',terrain:'زقلة'},
+  {name:'وادي تربة',region:'مكة',lat:21.20,lng:41.63,cat:'wadi',desc:'شرق الطائف',terrain:'زقلة'},
+  {name:'وادي عرعر',region:'الحدود الشمالية',lat:30.68,lng:41.20,cat:'wadi',desc:'وادي رئيسي 125 كم — منطقة فقع',terrain:'نفود'},
+  {name:'وادي الأديرع',region:'حائل',lat:27.48,lng:41.69,cat:'wadi',desc:'وادي حائل الرئيسي — معلم طبيعي',terrain:'ردمية'},
+  {name:'وادي الخر',region:'الحدود الشمالية',lat:30.80,lng:41.50,cat:'wadi',desc:'من أكبر أودية الحدود الشمالية',terrain:'نفود'},
+  {name:'وادي بزاخة',region:'حائل',lat:27.22,lng:41.40,cat:'wadi',desc:'جنوب غرب حائل — منطقة فقع',terrain:'ردمية'},
+  {name:'وادي ثادج',region:'القصيم',lat:25.70,lng:42.86,cat:'wadi',desc:'رافد وادي الرمة الجنوبي',terrain:'ردمية'},
+  {name:'وادي الرجلة',region:'القصيم',lat:25.68,lng:42.42,cat:'wadi',desc:'غرب القصيم',terrain:'ردمية'},
+  {name:'وادي الخوير',region:'حائل',lat:27.46,lng:43.34,cat:'wadi',desc:'شرق حائل — منطقة رعوية',terrain:'نفود'},
+  {name:'وادي الحفن',region:'حائل',lat:28.00,lng:41.80,cat:'wadi',desc:'شمال حائل',terrain:'نفود'},
+  {name:'وادي الشعبة',region:'حائل',lat:27.34,lng:42.00,cat:'wadi',desc:'جنوب شرق حائل — منطقة فقع',terrain:'نفود'},
+  {name:'وادي المحلاني',region:'الحدود الشمالية',lat:29.50,lng:42.00,cat:'wadi',desc:'وادي شمالي — قرب رفحاء',terrain:'نفود'},
+
+  // ===== شعبان (35) =====
+  {name:'شعيب الحيسية',region:'الرياض',lat:25.30,lng:46.50,cat:'shaaban',desc:'شرق الرياض',terrain:'ردمية'},
+  {name:'شعيب لحا',region:'الرياض',lat:24.65,lng:46.63,cat:'shaaban',desc:'رافد وادي حنيفة',terrain:'ردمية'},
+  {name:'شعيب الوقف',region:'القصيم',lat:26.00,lng:43.50,cat:'shaaban',desc:'وسط القصيم',terrain:'زقلة'},
+  {name:'شعيب أبو شجرة',region:'حائل',lat:27.60,lng:41.80,cat:'shaaban',desc:'حائل',terrain:'نفود'},
+  {name:'شعيب المريخي',region:'الرياض',lat:24.60,lng:46.60,cat:'shaaban',desc:'وسط الرياض',terrain:'ردمية'},
+  {name:'شعيب العمارية',region:'الرياض',lat:24.90,lng:46.40,cat:'shaaban',desc:'شمال الرياض',terrain:'ردمية'},
+  {name:'شعيب الشعبة',region:'القصيم',lat:26.30,lng:43.70,cat:'shaaban',desc:'القصيم',terrain:'زقلة'},
+  {name:'شعيب الأوسط',region:'حائل',lat:27.40,lng:41.50,cat:'shaaban',desc:'جنوب حائل',terrain:'نفود'},
+  {name:'شعيب وثيلان',region:'الرياض',lat:25.10,lng:46.20,cat:'shaaban',desc:'شرق الرياض',terrain:'ردمية'},
+  {name:'شعيب ملهم',region:'الرياض',lat:25.18,lng:46.10,cat:'shaaban',desc:'شمال الرياض',terrain:'زقلة'},
+  {name:'شعيب جو',region:'حائل',lat:27.50,lng:41.65,cat:'shaaban',desc:'شعيب مشهور في حائل',terrain:'نفود'},
+  {name:'شعيب المسعودية',region:'الشرقية',lat:25.10,lng:47.25,cat:'shaaban',desc:'شرق الرياض',terrain:'ردمية'},
+  {name:'شعيب أبالجد',region:'الرياض',lat:24.55,lng:46.55,cat:'shaaban',desc:'السويدي بالرياض',terrain:'ردمية'},
+  {name:'شعيب صفار',region:'الرياض',lat:24.75,lng:46.50,cat:'shaaban',desc:'رافد وادي حنيفة',terrain:'ردمية'},
+  {name:'شعيب وبير',region:'الرياض',lat:24.70,lng:46.55,cat:'shaaban',desc:'غرب الرياض',terrain:'زقلة'},
+  {name:'شعيب الأيسن',region:'الرياض',lat:24.62,lng:46.75,cat:'shaaban',desc:'شرق وادي حنيفة',terrain:'ردمية'},
+  {name:'شعيب الودي',region:'القصيم',lat:26.06,lng:44.47,cat:'shaaban',desc:'شمال القصيم',terrain:'نفود'},
+  {name:'شعيب الغيل',region:'حائل',lat:27.70,lng:41.90,cat:'shaaban',desc:'شرق حائل',terrain:'نفود'},
+  {name:'شعيب السلمانية',region:'الرياض',lat:25.20,lng:46.00,cat:'shaaban',desc:'شمال غرب الرياض',terrain:'ردمية'},
+  {name:'شعيب صلبوخ',region:'الرياض',lat:25.35,lng:46.15,cat:'shaaban',desc:'منطقة صلبوخ',terrain:'ردمية'},
+  {name:'شعيب نساح',region:'الرياض',lat:24.80,lng:46.00,cat:'shaaban',desc:'غرب الرياض',terrain:'ردمية'},
+  {name:'شعيب الحيا',region:'حائل',lat:27.45,lng:41.75,cat:'shaaban',desc:'جنوب غرب حائل',terrain:'نفود'},
+  {name:'شعيب طلحة',region:'القصيم',lat:26.15,lng:43.60,cat:'shaaban',desc:'وسط القصيم',terrain:'زقلة'},
+  {name:'شعيب المنقا',region:'حائل',lat:28.00,lng:42.00,cat:'shaaban',desc:'شمال حائل',terrain:'نفود'},
+  {name:'شعيب الحصاة',region:'الرياض',lat:24.50,lng:46.40,cat:'shaaban',desc:'جنوب غرب الرياض',terrain:'ردمية'},
+  {name:'شعيب الأبطح',region:'حائل',lat:27.55,lng:41.60,cat:'shaaban',desc:'حائل — شعيب واسع',terrain:'نفود'},
+  {name:'شعيب الساحل',region:'حائل',lat:27.34,lng:42.68,cat:'shaaban',desc:'شمال شرق حائل — منطقة رعي',terrain:'نفود'},
+  {name:'شعيب الضبعة',region:'حائل',lat:28.38,lng:43.71,cat:'shaaban',desc:'شمال حائل',terrain:'نفود'},
+  {name:'شعيب مغطي',region:'حائل',lat:28.61,lng:44.77,cat:'shaaban',desc:'حدود حائل الشرقية',terrain:'نفود'},
+  {name:'شعيب أم طليحة',region:'حائل',lat:28.43,lng:43.27,cat:'shaaban',desc:'شرق حائل — منطقة فقع',terrain:'نفود'},
+  {name:'شعيب مديسيس',region:'الحدود الشمالية',lat:29.70,lng:42.85,cat:'shaaban',desc:'شعيب شمالي — منطقة فقع',terrain:'نفود'},
+  {name:'شعيب الغرابي',region:'الحدود الشمالية',lat:29.16,lng:44.18,cat:'shaaban',desc:'قرب رفحاء — منطقة فقع',terrain:'نفود'},
+  {name:'شعيب ياطب',region:'حائل',lat:27.52,lng:42.28,cat:'shaaban',desc:'جنوب شرق حائل',terrain:'نفود'},
+  {name:'شعيب الذيبية',region:'المنطقة الشرقية',lat:28.60,lng:45.80,cat:'shaaban',desc:'قرب حفر الباطن — فقع',terrain:'ردمية'},
+  {name:'شعيب الركية',region:'القصيم',lat:26.40,lng:43.90,cat:'shaaban',desc:'شمال القصيم — منطقة فقع',terrain:'ردمية'},
+
+  // ===== قلبان — آبار (16) =====
+  {name:'قليب الحيد',region:'الرياض',lat:25.60,lng:45.80,cat:'well',desc:'قليب شمال الرياض'},
+  {name:'قليب أبو جلال',region:'القصيم',lat:26.70,lng:43.60,cat:'well',desc:'وسط القصيم'},
+  {name:'قلبان الأثلة',region:'حائل',lat:27.90,lng:41.30,cat:'well',desc:'آبار قديمة'},
+  {name:'قليب ابن هشبل',region:'الرياض',lat:24.70,lng:45.90,cat:'well',desc:'جنوب شرق الرياض'},
+  {name:'قلبان العقلة',region:'القصيم',lat:26.40,lng:43.30,cat:'well',desc:'غرب القصيم'},
+  {name:'قليب الشقران',region:'الرياض',lat:25.40,lng:45.40,cat:'well',desc:'شمال الرياض'},
+  {name:'قلبان صبحا',region:'حائل',lat:28.20,lng:42.10,cat:'well',desc:'شمال حائل'},
+  {name:'قليب بن سعيد',region:'المنطقة الشرقية',lat:28.00,lng:46.50,cat:'well',desc:'الشرقية'},
+  {name:'قلبان الحفيرة',region:'الرياض',lat:24.30,lng:45.60,cat:'well',desc:'جنوب الرياض'},
+  {name:'قليب الشبيكية',region:'القصيم',lat:26.90,lng:44.10,cat:'well',desc:'شمال القصيم'},
+  {name:'قلبان التيس',region:'حائل',lat:27.20,lng:41.80,cat:'well',desc:'جنوب حائل'},
+  {name:'قليب الجفر',region:'المنطقة الشرقية',lat:28.90,lng:47.20,cat:'well',desc:'شمال الشرقية'},
+  {name:'بئر هداج',region:'حائل',lat:27.53,lng:41.68,cat:'well',desc:'بئر تاريخي مشهور'},
+  {name:'عيون الأحساء',region:'الشرقية',lat:25.38,lng:49.60,cat:'well',desc:'ينابيع الأحساء الشهيرة'},
+  {name:'بئر الحلوة',region:'الرياض',lat:24.90,lng:46.10,cat:'well',desc:'بئر قديم قرب الرياض'},
+  {name:'قلبان الوسيعة',region:'القصيم',lat:26.60,lng:43.50,cat:'well',desc:'منطقة القصيم'}
+];
+
+var mapVisible=true;
+var catColors={truffle:'#D4A54A',wadi:'#5B9BD5',faydah:'#62A842',shaaban:'#4DB8A8',well:'#D4A853'};
+var catTextColors={truffle:'#7A5518',wadi:'#1a5276',faydah:'#1b6b1b',shaaban:'#1a4a42',well:'#6b4e1f'};
+var hiddenCats={};
+
+// RTL text plugin for Arabic
+try{maplibregl.setRTLTextPlugin('https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js',null,true);}catch(e){}
+
+// Coordinate search
+var coordSearchMarker=null;
+var coordSearchPopup=null;
+document.getElementById('coord-go').addEventListener('click',function(){doCoordSearch();});
+document.getElementById('coord-input').addEventListener('keydown',function(e){if(e.key==='Enter')doCoordSearch();});
+// Parse DMS string like "26°23'21.37"N" or "26 23 21.37" to decimal
+function parseDMS(str){
+  str=str.trim();
+  // Check for degree symbol patterns: 26°23'21.37" or 26°23'21.37"N
+  var dmsMatch=str.match(/(-?\d+)[°º]\s*(\d+)[''′]\s*(\d+\.?\d*)[""″]?\s*([NSEWnsewشجغ]?)/);
+  if(dmsMatch){
+    var d=parseFloat(dmsMatch[1]);
+    var m=parseFloat(dmsMatch[2]);
+    var s=parseFloat(dmsMatch[3]);
+    var dir=dmsMatch[4].toUpperCase();
+    var dec=Math.abs(d)+m/60+s/3600;
+    if(d<0||dir==='S'||dir==='W'||dir==='ج'||dir==='غ') dec=-dec;
+    return dec;
+  }
+  // Check degree-minute only: 26°23.456' or 26°23'
+  var dmMatch=str.match(/(-?\d+)[°º]\s*(\d+\.?\d*)[''′]?\s*([NSEWnsewشجغ]?)/);
+  if(dmMatch){
+    var d=parseFloat(dmMatch[1]);
+    var m=parseFloat(dmMatch[2]);
+    var dir=dmMatch[3].toUpperCase();
+    var dec=Math.abs(d)+m/60;
+    if(d<0||dir==='S'||dir==='W'||dir==='ج'||dir==='غ') dec=-dec;
+    return dec;
+  }
+  // Check degree-only with letter: 26.389°N
+  var degMatch=str.match(/(-?\d+\.?\d*)[°º]?\s*([NSEWnsewشجغ])/);
+  if(degMatch){
+    var dec=parseFloat(degMatch[1]);
+    var dir=degMatch[2].toUpperCase();
+    if(dir==='S'||dir==='W'||dir==='ج'||dir==='غ') dec=-dec;
+    return dec;
+  }
+  // Plain decimal
+  var num=parseFloat(str);
+  return isNaN(num)?null:num;
+}
+
+function doCoordSearch(){
+  var val=document.getElementById('coord-input').value.trim();
+  if(!val)return;
+  var v1,v2;
+  // Try splitting by comma first
+  var parts=val.replace(/[،؛]/g,',').split(',');
+  if(parts.length>=2){
+    v1=parseDMS(parts[0]);
+    v2=parseDMS(parts[1]);
+  }else{
+    // Try splitting by NSEW letters (e.g. "26°23'N 44°24'E")
+    var nsewSplit=val.match(/([^NSEWnsewشجغ]*[NSEWnsewشجغ])\s+([^NSEWnsewشجغ]*[NSEWnsewشجغ]?.*)/);
+    if(nsewSplit){
+      v1=parseDMS(nsewSplit[1]);
+      v2=parseDMS(nsewSplit[2]);
+    }else{
+      // Try space-separated simple decimals
+      var spaceParts=val.split(/\s+/);
+      if(spaceParts.length>=2){
+        v1=parseDMS(spaceParts[0]);
+        v2=parseDMS(spaceParts[1]);
+      }
+    }
+  }
+  if(v1===null||v1===undefined||v2===null||v2===undefined){showMsg('أدخل الإحداثيات: خط العرض ، خط الطول');return;}
+  // Auto-detect: Saudi lat=16-33, lng=34-56. If swapped, fix it
+  var lat,lng;
+  if(v1>=34&&v1<=56&&v2>=16&&v2<=33){lat=v2;lng=v1;}
+  else if(v1>=16&&v1<=33&&v2>=34&&v2<=56){lat=v1;lng=v2;}
+  else{lat=v1;lng=v2;}
+  if(lat<-90||lat>90||lng<-180||lng>180){showMsg('إحداثيات غير صحيحة');return;}
+  if(!glMap){
+    // Auto-switch to map tab and init map, then fly to coords
+    switchTab('t-map');
+    var waitCount=0;
+    var waitMap=setInterval(function(){
+      waitCount++;
+      if(glMap){
+        clearInterval(waitMap);
+        glMap.once('load',function(){
+          doFlyToCoord(lat,lng);
+        });
+        if(glMap.loaded()){doFlyToCoord(lat,lng);}
+      }else if(waitCount>30){
+        clearInterval(waitMap);
+        showMsg('الخريطة لم تتحمل - تأكد من الاتصال بالإنترنت');
+      }
+    },200);
+    return;
+  }
+  doFlyToCoord(lat,lng);
+}
+
+function doFlyToCoord(lat,lng){
+  if(!glMap)return;
+  glMap.flyTo({center:[lng,lat],zoom:14,duration:1500});
+  if(coordSearchMarker){coordSearchMarker.remove();coordSearchMarker=null;}
+  if(coordSearchPopup){coordSearchPopup.remove();coordSearchPopup=null;}
+  var el=document.createElement('div');
+  el.style.cssText='width:20px;height:20px;background:#D4603C;border:3px solid #fff;border-radius:50%;box-shadow:0 0 12px rgba(212,96,60,.7)';
+  coordSearchMarker=new maplibregl.Marker({element:el}).setLngLat([lng,lat]).addTo(glMap);
+  coordSearchPopup=new maplibregl.Popup({offset:15,closeButton:true}).setLngLat([lng,lat])
+    .setHTML('<div style="direction:rtl;font-family:-apple-system,sans-serif;text-align:center"><b style="font-size:13px;color:#D4A54A">'+lat.toFixed(5)+', '+lng.toFixed(5)+'</b></div>')
+    .addTo(glMap);
+  showMsg('تم الانتقال للإحداثيات');
+  document.getElementById('coord-input').blur();
+}
+
+// Nav close
+document.getElementById('nav-close').addEventListener('click',function(){
+  exitNavMode();
+});
+
+// Re-center button
+function showRecenterBtn(show){
+  var btn=document.getElementById('map-recenter-btn');
+  if(btn) btn.style.display=show?'block':'none';
+}
+document.getElementById('map-recenter-btn').addEventListener('click',function(){
+  navFollowMode=true;
+  showRecenterBtn(false);
+  if(glMap&&gLat!==null){
+    var mapBearing=deviceHeading||0;
+    if(navTarget) mapBearing=deviceHeading!==null?deviceHeading:bearing(gLat,gLng,navTarget.lat,navTarget.lng);
+    glMap.flyTo({center:[gLng,gLat],zoom:14,pitch:50,bearing:mapBearing,duration:800});
+    addNavLine();
+    updateNavMarker();
+  }
+});
+
+// ===== MATH =====
+function haversine(lat1,lng1,lat2,lng2){
+  var R=6371;var dLat=(lat2-lat1)*Math.PI/180;var dLng=(lng2-lng1)*Math.PI/180;
+  var a=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)*Math.sin(dLng/2);
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function bearing(lat1,lng1,lat2,lng2){
+  var dLng=(lng2-lng1)*Math.PI/180;
+  var y=Math.sin(dLng)*Math.cos(lat2*Math.PI/180);
+  var x=Math.cos(lat1*Math.PI/180)*Math.sin(lat2*Math.PI/180)-Math.sin(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.cos(dLng);
+  return(Math.atan2(y,x)*180/Math.PI+360)%360;
+}
+function bearingLabel(deg){
+  var dirs=['ش','ش.شر','شر.ش','شر','شر.ج','ج.شر','ج','ج.غ','غ.ج','غ','غ.ش','ش.غ'];
+  return dirs[Math.round(deg/30)%12];
+}
+function formatDist(km){
+  if(km<1) return (km*1000).toFixed(0)+' م';
+  if(km<10) return km.toFixed(1)+' كم';
+  return km.toFixed(0)+' كم';
+}
+
+// ===== NAV PANEL =====
+function updateNavPanel(){
+  if(!navTarget) return;
+  // Show waiting message if no GPS
+  if(gLat===null){
+    document.getElementById('nav-dest').textContent=navTarget.name;
+    document.getElementById('nav-region').textContent='بانتظار إشارة GPS...';
+    document.getElementById('nav-compass-hint').textContent='بانتظار تحديد الموقع...';
+    return;
+  }
+  var dist=haversine(gLat,gLng,navTarget.lat,navTarget.lng);
+  var brng=bearing(gLat,gLng,navTarget.lat,navTarget.lng);
+  document.getElementById('nav-dest').textContent=navTarget.name;
+  document.getElementById('nav-region').textContent=navTarget.region+' — '+navTarget.desc;
+  document.getElementById('nav-dist').textContent=formatDist(dist);
+  document.getElementById('nav-bearing').textContent=bearingLabel(brng)+' '+Math.round(brng)+'°';
+  var speedKmh=(gSpeed&&gSpeed>0.5)?(gSpeed*3.6):0;
+  var driveSpeed=speedKmh>1?speedKmh:5;
+  var hours=dist/driveSpeed;
+  document.getElementById('nav-eta').textContent=hours<1?Math.round(hours*60)+' د':hours.toFixed(1)+' س';
+  var spdEl=document.getElementById('nav-speed');
+  if(spdEl) spdEl.textContent=Math.round(speedKmh);
+  // Update compass arrow — rotate to point toward destination
+  var arrowEl=document.getElementById('nav-compass-arrow');
+  if(arrowEl){
+    // Arrow rotation = destination bearing - device heading
+    var rotation=brng-(deviceHeading||0);
+    arrowEl.style.transform='rotate('+rotation+'deg)';
+  }
+  var compassDist=document.getElementById('nav-compass-dist');
+  if(compassDist) compassDist.textContent=formatDist(dist);
+  var compassHint=document.getElementById('nav-compass-hint');
+  if(compassHint){
+    if(dist<0.1) compassHint.textContent='وصلت! الموقع قريب جداً';
+    else if(dist<1) compassHint.textContent='اقتربت — '+Math.round(dist*1000)+' متر';
+    else compassHint.textContent='وجّه الجوال باتجاه السهم — '+bearingLabel(brng);
+  }
+}
+
+var navFollowMode=false;
+function startNav(loc){
+  navTarget=loc;
+  document.getElementById('nav-panel').classList.add('active');
+  document.getElementById('map-view').classList.add('nav-mode');
+  document.body.classList.add('nav-active');
+  navFollowMode=true;
+  updateNavPanel();refreshMapData();
+  // Request compass permission on iOS when starting nav
+  requestCompassPermission();
+  // Enter 3D navigation mode — tilt + zoom + center on user
+  if(glMap&&gLat!==null){
+    var brng=bearing(gLat,gLng,loc.lat,loc.lng);
+    glMap.flyTo({
+      center:[gLng,gLat],
+      zoom:14,
+      pitch:50,
+      bearing:brng,
+      duration:1500,
+      essential:true
+    });
+    updateNavMarker();
+  }else if(glMap){
+    // No GPS yet — fly to destination and wait for GPS
+    glMap.flyTo({center:[loc.lng,loc.lat],zoom:12,pitch:50,duration:1000});
+  }
+}
+function exitNavMode(){
+  navTarget=null;navFollowMode=false;
+  document.getElementById('nav-panel').classList.remove('active');
+  document.getElementById('map-view').classList.remove('nav-mode');
+  document.body.classList.remove('nav-active');
+  showRecenterBtn(false);
+  // Reset map to normal 2D view
+  if(glMap){
+    glMap.flyTo({pitch:0,bearing:0,duration:800});
+  }
+  // Restore normal user marker
+  if(userMarkerGL){
+    var el=userMarkerGL.getElement();
+    el.innerHTML='<div class="user-dot"></div>';
+    el.style.transform='';
+  }
+  refreshMapData();
+}
+function updateNavMarker(){
+  if(!glMap||gLat===null) return;
+  var heading=deviceHeading||0;
+  if(!userMarkerGL){
+    var el=document.createElement('div');
+    el.innerHTML='<div class="user-nav-arrow"><svg viewBox="0 0 20 28" fill="none"><path d="M10 0L20 24L10 18L0 24Z" fill="#5B9BD5" stroke="#fff" stroke-width="1.5"/></svg></div>';
+    el.style.transform='rotate('+heading+'deg)';
+    userMarkerGL=new maplibregl.Marker({element:el,rotationAlignment:'map'}).setLngLat([gLng,gLat]).addTo(glMap);
+  }else{
+    var el=userMarkerGL.getElement();
+    if(!el.querySelector('.user-nav-arrow')){
+      el.innerHTML='<div class="user-nav-arrow"><svg viewBox="0 0 20 28" fill="none"><path d="M10 0L20 24L10 18L0 24Z" fill="#5B9BD5" stroke="#fff" stroke-width="1.5"/></svg></div>';
+    }
+    el.style.transform='rotate('+heading+'deg)';
+    userMarkerGL.setLngLat([gLng,gLat]);
+  }
+}
+window.startNavFromMap=function(name){
+  for(var i=0;i<LOCS.length;i++){
+    if(LOCS[i].name===name){startNav(LOCS[i]);if(glMap){var popups=document.querySelectorAll('.maplibregl-popup');for(var j=0;j<popups.length;j++)popups[j].remove();}break;}
+  }
+};
+
+// ===== MAPLIBRE GL MAP =====
+var glMap=null;
+var userMarkerGL=null;
+var locMarkers=[];
+var currentStyleIdx=0;
+
+// Desert-first basemaps: topographic detail is the default, imagery remains available.
+var STYLES=[
+  {name:'قمر صناعي',type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],attribution:'Tiles © Esri — Esri, Maxar, Earthstar Geographics'},
+  {name:'تضاريس',type:'raster',tiles:['https://tile.opentopomap.org/{z}/{x}/{y}.png'],attribution:'© OpenStreetMap, SRTM | © OpenTopoMap'},
+  {name:'خريطة عادية',type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],attribution:'Tiles © Esri'},
+  {name:'أودية وشعبان',type:'vector',url:'https://tiles.openfreemap.org/styles/liberty',desert:true}
+];
+
+function makeRasterStyle(tiles,attribution){
+  return{version:8,
+    sources:{
+      raster:{type:'raster',tiles:tiles,tileSize:256,maxzoom:19,attribution:attribution||''},
+      'terrain-dem':{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:15}
+    },
+    layers:[
+      {id:'raster-layer',type:'raster',source:'raster'},
+      {id:'hillshade-layer',type:'hillshade',source:'terrain-dem',paint:{'hillshade-exaggeration':0.35,'hillshade-shadow-color':'#5a3d1a','hillshade-highlight-color':'#faf0e0','hillshade-accent-color':'#4a3010'}}
+    ]
+  };
+}
+
+function initMap(){
+  if(glMap) return;
+  try{
+    var s=STYLES[0];
+    glMap=new maplibregl.Map({
+      container:'map-container',
+      style:s.type==='vector'?s.url:makeRasterStyle(s.tiles,s.attribution),
+      center:[45.0,25.5],
+      zoom:5.8,
+      maxBounds:[[32,14],[58,34]],
+      minZoom:5,
+      maxZoom:17,
+      attributionControl:true
+    });
+    glMap.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-left');
+    var labelTimer=null;
+    function throttledLabels(){if(!labelTimer){labelTimer=setTimeout(function(){updateMarkerLabels();labelTimer=null;},80);}}
+    glMap.on('move',throttledLabels);
+    glMap.on('zoom',throttledLabels);
+    // Disable follow mode when user drags map manually
+    glMap.on('dragstart',function(){if(navFollowMode){navFollowMode=false;showRecenterBtn(true);}});
+
+    glMap.on('style.load',function(){
+      if(STYLES[currentStyleIdx].type==='vector'){
+        applyArabicLabels();
+        if(STYLES[currentStyleIdx].desert){
+          applyDesertTheme();
+          enhanceWaterways();
+          addTerrainToVectorStyle();
+        }
+      }
+      addLocationMarkers();
+      updateUserMarker();
+      addNavLine();
+      trackLayerAdded=false;
+      if(trackPoints.length>=2) drawTrack();
+    });
+  }catch(e){
+    document.getElementById('map-container').innerHTML='<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--dim);font-size:13px;text-align:center;padding:20px">يتطلب اتصال بالإنترنت لتحميل الخريطة</div>';
+  }
+}
+
+function applyDesertTheme(){
+  if(!glMap) return;
+  var style=glMap.getStyle();
+  if(!style||!style.layers) return;
+  try{glMap.setPaintProperty('background','background-color','#E8D5B0');}catch(e){}
+  for(var i=0;i<style.layers.length;i++){
+    var id=style.layers[i].id;
+    var tp=style.layers[i].type;
+    try{
+      if(id.indexOf('water')!==-1){
+        if(tp==='fill') glMap.setPaintProperty(id,'fill-color','#7BA3C2');
+        if(tp==='line') glMap.setPaintProperty(id,'line-color','#6B93B2');
+      }
+      if((id.indexOf('landuse')!==-1||id.indexOf('landcover')!==-1)&&tp==='fill'){
+        glMap.setPaintProperty(id,'fill-opacity',0.15);
+      }
+      if(id.indexOf('building')!==-1&&tp==='fill'){
+        glMap.setPaintProperty(id,'fill-color','#C8B898');
+      }
+    }catch(e){}
+  }
+}
+
+function enhanceWaterways(){
+  if(!glMap) return;
+  var style=glMap.getStyle();
+  if(!style||!style.layers) return;
+  for(var i=0;i<style.layers.length;i++){
+    var layer=style.layers[i];
+    var id=layer.id.toLowerCase();
+    try{
+      // خطوط الأودية والشعبان - تكبير وتوضيح
+      if(id.indexOf('waterway')!==-1 && layer.type==='line'){
+        glMap.setPaintProperty(layer.id,'line-color','#4A90D9');
+        glMap.setPaintProperty(layer.id,'line-width',['interpolate',['linear'],['zoom'],5,0.5,8,1.5,10,2.5,13,4,16,6]);
+        glMap.setPaintProperty(layer.id,'line-opacity',0.85);
+      }
+      // أسماء الأودية والمياه - خط أكبر وأوضح
+      if((id.indexOf('waterway')!==-1||id.indexOf('water_name')!==-1||id.indexOf('water-name')!==-1) && layer.type==='symbol'){
+        glMap.setPaintProperty(layer.id,'text-color','#1a5276');
+        glMap.setPaintProperty(layer.id,'text-halo-color','rgba(255,248,230,0.9)');
+        glMap.setPaintProperty(layer.id,'text-halo-width',2.5);
+        glMap.setLayoutProperty(layer.id,'text-size',['interpolate',['linear'],['zoom'],6,10,8,13,10,16,13,20]);
+        glMap.setLayoutProperty(layer.id,'visibility','visible');
+        glMap.setLayoutProperty(layer.id,'symbol-spacing',150);
+      }
+      // بحيرات ومسطحات مائية
+      if(id.indexOf('water')!==-1 && id.indexOf('waterway')===-1 && id.indexOf('name')===-1 && layer.type==='fill'){
+        glMap.setPaintProperty(layer.id,'fill-color','#7BA3C2');
+        glMap.setPaintProperty(layer.id,'fill-opacity',0.6);
+      }
+    }catch(e){}
+  }
+}
+
+function addTerrainToVectorStyle(){
+  if(!glMap) return;
+  try{
+    // إضافة مصدر التضاريس
+    if(!glMap.getSource('terrain-dem')){
+      glMap.addSource('terrain-dem',{
+        type:'raster-dem',
+        tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+        encoding:'terrarium',
+        tileSize:256,
+        maxzoom:15
+      });
+    }
+    // إيجاد أول طبقة symbol عشان نحط الـ hillshade تحتها
+    var beforeId=null;
+    var layers=glMap.getStyle().layers;
+    for(var i=0;i<layers.length;i++){
+      if(layers[i].type==='symbol'){beforeId=layers[i].id;break;}
+    }
+    // إضافة طبقة التظليل التضاريسي
+    if(!glMap.getLayer('hillshade-terrain')){
+      glMap.addLayer({
+        id:'hillshade-terrain',
+        type:'hillshade',
+        source:'terrain-dem',
+        paint:{
+          'hillshade-exaggeration':0.35,
+          'hillshade-shadow-color':'#5a3d1a',
+          'hillshade-highlight-color':'#faf0e0',
+          'hillshade-accent-color':'#4a3010'
+        }
+      }, beforeId||undefined);
+    }
+  }catch(e){}
+}
+
+function applyArabicLabels(){
+  if(!glMap) return;
+  var style=glMap.getStyle();
+  if(!style||!style.layers) return;
+  for(var i=0;i<style.layers.length;i++){
+    var layer=style.layers[i];
+    if(layer.type!=='symbol') continue;
+    try{
+      var tf=glMap.getLayoutProperty(layer.id,'text-field');
+      if(tf){
+        glMap.setLayoutProperty(layer.id,'text-field',['coalesce',['get','name:ar'],['get','name']]);
+      }
+      // increase text size
+      if(layer.layout&&typeof layer.layout['text-size']==='number'){
+        glMap.setLayoutProperty(layer.id,'text-size',layer.layout['text-size']*1.3);
+      }else if(layer.layout&&layer.layout['text-size']&&typeof layer.layout['text-size']==='object'&&layer.layout['text-size'].stops){
+        var stops=layer.layout['text-size'].stops;
+        var newStops=[];
+        for(var s=0;s<stops.length;s++) newStops.push([stops[s][0],stops[s][1]*1.3]);
+        glMap.setLayoutProperty(layer.id,'text-size',{stops:newStops});
+      }
+    }catch(e){}
+  }
+}
+
+var terrainColors={'نفود':'#D4A54A','ردمية':'#8A7D6B','زقلة':'#A0522D'};
+var terrainIcons={'نفود':'۩','ردمية':'▪','زقلة':'▲'};
+
+function updateMarkerLabels(){
+  if(!glMap||!locMarkers.length) return;
+  var zoom=glMap.getZoom(), bounds=glMap.getBounds(), accepted=[];
+  // Always show all dots — never hide markers (unless filtered)
+  for(var v=0;v<locMarkers.length;v++){
+    if(hiddenCats&&hiddenCats[locMarkers[v].__loc.cat]) locMarkers[v].getElement().style.display='none';
+    else locMarkers[v].getElement().style.display='flex';
+  }
+  // Priority: truffle first, then faydah, then rest
+  var ranked=locMarkers.slice().sort(function(a,b){
+    var rank={truffle:4,faydah:3,well:2,wadi:1,shaaban:0};
+    return (rank[b.__loc.cat]||0)-(rank[a.__loc.cat]||0);
+  });
+  for(var i=0;i<ranked.length;i++){
+    var marker=ranked[i], loc=marker.__loc;
+    var label=marker.getElement().querySelector('.loc-name');
+    if(!label) continue;
+    if(!bounds.contains([loc.lng,loc.lat])){label.style.display='none';continue;}
+    // Zoom thresholds per category — truffle always shown
+    var isNav=navTarget&&navTarget.name===loc.name;
+    if(!isNav){
+      if(loc.cat==='truffle'&&zoom<3.5){label.style.display='none';continue;}
+      else if(loc.cat==='faydah'&&zoom<4.5){label.style.display='none';continue;}
+      else if(zoom<5.5){label.style.display='none';continue;}
+    }
+    var p=glMap.project([loc.lng,loc.lat]);
+    var width=Math.max(40,Math.min(140,(loc.name||'').length*8+12));
+    var pad=zoom>=10?4:zoom>=8?8:10;
+    var box={l:p.x-width-pad,r:p.x+16,t:p.y-12-pad,b:p.y+12+pad};
+    var collision=accepted.some(function(q){return !(box.r<q.l||box.l>q.r||box.b<q.t||box.t>q.b);});
+    if(!collision){label.style.display='inline';accepted.push(box);}
+    else label.style.display='none';
+  }
+}
+
+function addLocationMarkers(){
+  for(var i=0;i<locMarkers.length;i++) locMarkers[i].remove();
+  locMarkers=[];
+  var catSizes={truffle:22,faydah:18,wadi:14,shaaban:14,well:12};
+  for(var i=0;i<LOCS.length;i++){
+    var loc=LOCS[i], col=catColors[loc.cat]||'#888';
+    var textCol=catTextColors[loc.cat]||'#333';
+    var isNav=navTarget&&navTarget.name===loc.name;
+    var el=document.createElement('div');
+    el.className='loc-marker';
+    var sz=isNav?20:(catSizes[loc.cat]||12);
+    var dotClass='loc-dot'+(loc.cat==='truffle'?' dot-truffle':loc.cat==='faydah'?' dot-faydah':'');
+    el.innerHTML='<div class="'+dotClass+'" style="width:'+sz+'px;height:'+sz+'px;background:'+col+(isNav?';box-shadow:0 0 18px '+col:'')+'"></div><span class="loc-name" style="color:'+textCol+';display:none">'+loc.name+'</span>';
+    var marker=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([loc.lng,loc.lat]).addTo(glMap);
+    marker.__loc=loc;
+    (function(loc,col,element){
+      element.addEventListener('click',function(e){
+        e.stopPropagation();
+        var terrainHTML='';
+        if(loc.terrain){
+          var tc=terrainColors[loc.terrain]||'#888';
+          terrainHTML='<div style="margin-top:5px"><span class="popup-terrain" style="background:'+tc+'22;color:'+tc+';border-color:'+tc+'44">'+(terrainIcons[loc.terrain]||'')+' '+loc.terrain+'</span></div>';
+        }
+        var distHTML='';
+        if(gLat!==null){
+          var d=haversine(gLat,gLng,loc.lat,loc.lng);
+          distHTML='<div style="margin-top:5px;font-size:11px;color:var(--gold);font-weight:700">'+formatDist(d)+' منك</div>';
+        }
+        new maplibregl.Popup({offset:15,closeButton:true,maxWidth:'220px'})
+          .setLngLat([loc.lng,loc.lat])
+          .setHTML('<div style="direction:rtl;font-family:-apple-system,sans-serif;min-width:130px"><b style="color:'+col+';font-size:15px">'+loc.name+'</b><br><span style="font-size:11px;color:#888">'+loc.region+'</span><br><span style="font-size:10px;color:#aaa">'+loc.desc+'</span>'+terrainHTML+distHTML+'<button class="popup-nav-btn" onclick="startNavFromMap(\''+loc.name.replace(/'/g,"\\'")+'\')">ابدأ الملاحة</button></div>')
+          .addTo(glMap);
+      });
+    })(loc,col,el);
+    locMarkers.push(marker);
+  }
+  updateMarkerLabels();
+}
+
+function updateUserMarker(){
+  if(!glMap||gLat===null) return;
+  if(!userMarkerGL){
+    var el=document.createElement('div');
+    el.innerHTML='<div class="user-dot"></div>';
+    userMarkerGL=new maplibregl.Marker({element:el}).setLngLat([gLng,gLat]).addTo(glMap);
+  }else{
+    userMarkerGL.setLngLat([gLng,gLat]);
+  }
+}
+
+function addNavLine(){
+  if(!glMap) return;
+  // remove old source/layer
+  try{if(glMap.getLayer('nav-line-glow')) glMap.removeLayer('nav-line-glow');}catch(e){}
+  try{if(glMap.getLayer('nav-line-border')) glMap.removeLayer('nav-line-border');}catch(e){}
+  try{if(glMap.getLayer('nav-line-layer')) glMap.removeLayer('nav-line-layer');}catch(e){}
+  try{if(glMap.getSource('nav-line')) glMap.removeSource('nav-line');}catch(e){}
+  if(!navTarget||gLat===null) return;
+  glMap.addSource('nav-line',{
+    type:'geojson',
+    data:{type:'Feature',geometry:{type:'LineString',coordinates:[[gLng,gLat],[navTarget.lng,navTarget.lat]]}}
+  });
+  var navColor=catColors[navTarget.cat]||'#D4A54A';
+  // Outer glow
+  glMap.addLayer({
+    id:'nav-line-glow',type:'line',source:'nav-line',
+    paint:{'line-color':navColor,'line-width':14,'line-opacity':0.12,'line-blur':8}
+  });
+  // Border line (darker)
+  glMap.addLayer({
+    id:'nav-line-border',type:'line',source:'nav-line',
+    paint:{'line-color':'#000','line-width':7,'line-opacity':0.3}
+  });
+  // Main solid line — Google Maps style
+  glMap.addLayer({
+    id:'nav-line-layer',type:'line',source:'nav-line',
+    paint:{'line-color':navColor,'line-width':5,'line-opacity':0.95}
+  });
+}
+
+function refreshMapData(){
+  if(!glMap) return;
+  addLocationMarkers();
+  updateUserMarker();
+  addNavLine();
+}
+
+// Layer toggle
+document.getElementById('map-layer-btn').addEventListener('click',function(){
+  if(!glMap) return;
+  currentStyleIdx=(currentStyleIdx+1)%STYLES.length;
+  var s=STYLES[currentStyleIdx];
+  glMap.setStyle(s.type==='vector'?s.url:makeRasterStyle(s.tiles,s.attribution));
+  // style.load event will re-add markers and apply theme
+  this.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:12px;height:12px"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>'+s.name;
+});
+
+// Legend filter — tap category to show/hide
+var hiddenCats={};
+document.getElementById('map-legend').addEventListener('click',function(e){
+  var item=e.target.closest('.legend-item');
+  if(!item||!item.dataset.cat) return;
+  var cat=item.dataset.cat;
+  if(hiddenCats[cat]){delete hiddenCats[cat];item.classList.add('on');}
+  else{hiddenCats[cat]=true;item.classList.remove('on');}
+  for(var i=0;i<locMarkers.length;i++){
+    var mk=locMarkers[i];
+    if(hiddenCats[mk.__loc.cat]) mk.getElement().style.display='none';
+    else mk.getElement().style.display='flex';
+  }
+  updateMarkerLabels();
+});
+
+// Compat wrappers
+function updateMapSVG(){refreshMapData();}
+function renderLocs(){refreshMapData();}
+
+// ===== FLOATING COMPASS =====
+function updateFloatingCompass(){
+  var deg=deviceHeading!==null?deviceHeading:0;
+  var ringEl=document.getElementById('mc-ring');
+  var degEl=document.getElementById('mc-deg');
+  if(ringEl) ringEl.style.transform='rotate('+ (-deg) +'deg)';
+  if(degEl){
+    var dirs=['ش','ش.شر','شر.ش','شر','شر.ج','ج.شر','ج','ج.غ','غ.ج','غ','غ.ش','ش.غ'];
+    var label=dirs[Math.round(deg/30)%12];
+    degEl.textContent=Math.round(deg)+'° '+label;
+  }
+}
+
+// Compass click = request permission + center on user
+document.getElementById('map-compass').addEventListener('click',function(){
+  if(!compassGranted) requestCompassPermission();
+  if(glMap&&gLat!==null) glMap.flyTo({center:[gLng,gLat],zoom:14,duration:1000});
+});
+
+// ===== TRACK RECORDING =====
+var trackRecording=false;
+var trackPoints=[];
+var trackStartTime=null;
+var trackLayerAdded=false;
+
+document.getElementById('map-track-btn').addEventListener('click',function(){
+  if(!trackRecording){
+    trackRecording=true;
+    trackPoints=[];
+    trackStartTime=Date.now();
+    if(gLat!==null) trackPoints.push([gLng,gLat]);
+    this.classList.add('recording');
+    this.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" style="width:14px;height:14px"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>إيقاف';
+    showMsg('بدأ تسجيل المسار');
+  }else{
+    trackRecording=false;
+    this.classList.remove('recording');
+    this.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:14px;height:14px"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>تسجيل';
+    var elapsed=Date.now()-trackStartTime;
+    var mins=Math.floor(elapsed/60000);
+    var totalDist=0;
+    for(var i=1;i<trackPoints.length;i++){
+      totalDist+=haversine(trackPoints[i-1][1],trackPoints[i-1][0],trackPoints[i][1],trackPoints[i][0]);
+    }
+    showMsg('تم تسجيل '+trackPoints.length+' نقطة — '+formatDist(totalDist)+' في '+mins+' دقيقة');
+  }
+});
+
+function addTrackPoint(){
+  if(!trackRecording||gLat===null) return;
+  var last=trackPoints.length>0?trackPoints[trackPoints.length-1]:null;
+  if(last&&haversine(last[1],last[0],gLat,gLng)<0.005) return; // skip if <5m
+  trackPoints.push([gLng,gLat]);
+  drawTrack();
+}
+
+function drawTrack(){
+  if(!glMap||trackPoints.length<2) return;
+  try{
+    if(glMap.getSource('track-line')){
+      glMap.getSource('track-line').setData({type:'Feature',geometry:{type:'LineString',coordinates:trackPoints}});
+    }else{
+      glMap.addSource('track-line',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:trackPoints}}});
+      glMap.addLayer({id:'track-line-layer',type:'line',source:'track-line',paint:{'line-color':'#5B9BD5','line-width':3,'line-opacity':0.8}});
+      trackLayerAdded=true;
+    }
+  }catch(e){}
+}
+
+// ===== INFO BAR =====
+function updateInfoBar(){
+  var speedEl=document.getElementById('mib-speed');
+  var altEl=document.getElementById('mib-alt');
+  var coordsEl=document.getElementById('mib-coords');
+  if(speedEl){
+    var spd=(gSpeed&&gSpeed>0.5)?(gSpeed*3.6).toFixed(0):'0';
+    speedEl.textContent=spd;
+  }
+  if(altEl) altEl.textContent=gAlt!==null?Math.round(gAlt):'—';
+  if(coordsEl&&gLat!==null) coordsEl.textContent=gLat.toFixed(4)+', '+gLng.toFixed(4);
+}
+
+// ========== SERVICE WORKER ==========
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  var swCode="self.addEventListener('install',function(){self.skipWaiting()});self.addEventListener('activate',function(e){e.waitUntil(self.clients.claim())});self.addEventListener('fetch',function(e){e.respondWith(caches.open('truffle-v4').then(function(c){return c.match(e.request).then(function(r){var f=fetch(e.request).then(function(res){if(res.ok)c.put(e.request,res.clone());return res}).catch(function(){return r});return r||f})}))});";
+  try{var b=new Blob([swCode],{type:'application/javascript'});navigator.serviceWorker.register(URL.createObjectURL(b)).catch(function(){});}catch(ex){}
+}
+
+// ========== HOME DASHBOARD ==========
+function updateHomeDashboard(){
+  updateSeasonStatus();
+  updateNearbyLocations();
+  updateHomeStats();
+}
+
+function updateSeasonStatus(){
+  var now=new Date();
+  var month=now.getMonth()+1;
+  var badge=document.getElementById('ss-badge');
+  var hint=document.getElementById('ss-hint');
+  var phases=document.querySelectorAll('.st-phase');
+  for(var i=0;i<phases.length;i++) phases[i].classList.remove('active');
+  var activePhase='';
+  if(month>=2&&month<=4){
+    activePhase='harvest';
+    badge.style.background='var(--green-bg)';badge.style.color='var(--green)';badge.textContent='موسم الحصاد';
+    hint.textContent='أفضل فترة للبحث عن الفقع — اخرج للبر وابحث عن التشققات';
+  }else if(month>=12||month===1){
+    activePhase='grow';
+    badge.style.background='var(--amber-bg)';badge.style.color='var(--amber)';badge.textContent='نمو تحت التربة';
+    hint.textContent='الفقع ينمو تحت التربة الآن — الحصاد قريب إن شاء الله';
+  }else if(month>=10&&month<=11){
+    activePhase='rain';
+    badge.style.background='rgba(107,158,184,.12)';badge.style.color='var(--blue)';badge.textContent='أمطار الوسم';
+    hint.textContent='فترة أمطار الوسم — الأساس لموسم فقع ناجح';
+  }else{
+    activePhase='off';
+    badge.style.background='var(--red-bg)';badge.style.color='var(--red)';badge.textContent='خارج الموسم';
+    hint.textContent='الموسم يبدأ مع أمطار الوسم (أكتوبر-نوفمبر)';
+  }
+  for(var i=0;i<phases.length;i++){
+    if(phases[i].getAttribute('data-phase')===activePhase) phases[i].classList.add('active');
+  }
+}
+
+function updateNearbyLocations(){
+  if(!gLat||!gLng){return;}
+  document.getElementById('nc-status').textContent='';
+  var truffleLocs=[];
+  for(var i=0;i<LOCS.length;i++){
+    if(LOCS[i].cat==='truffle'){
+      var d=haversine(gLat,gLng,LOCS[i].lat,LOCS[i].lng);
+      truffleLocs.push({name:LOCS[i].n,dist:d,cat:LOCS[i].cat});
+    }
+  }
+  truffleLocs.sort(function(a,b){return a.dist-b.dist;});
+  var html='';
+  var top5=truffleLocs.slice(0,5);
+  for(var i=0;i<top5.length;i++){
+    var distStr=top5[i].dist<1?(top5[i].dist*1000).toFixed(0)+' م':top5[i].dist.toFixed(0)+' كم';
+    html+='<div class="nb-item"><div><div class="nb-name">'+top5[i].name+'</div></div><div class="nb-dist">'+distStr+'</div></div>';
+  }
+  document.getElementById('nearby-list').innerHTML=html;
+}
+
+function updateHomeStats(){
+  var totalScans=hist.length;
+  var finds=0;
+  for(var i=0;i<hist.length;i++){if(hist[i].pct>=50)finds++;}
+  document.getElementById('stat-scans').textContent=totalScans;
+  document.getElementById('stat-finds').textContent=finds;
+  document.getElementById('stat-locs').textContent=LOCS.length;
+}
+
+// ========== MORE TAB ==========
+function showMoreSub(subId){
+  var subs=document.querySelectorAll('.more-sub');
+  for(var i=0;i<subs.length;i++) subs[i].classList.remove('show');
+  document.querySelector('.more-grid').style.display='none';
+  var sub=document.getElementById(subId);
+  if(sub){
+    sub.classList.add('show');
+    if(subId==='sub-hist') renderMoreHist();
+    if(subId==='sub-tips') renderMoreTips();
+  }
+}
+function hideMoreSub(){
+  var subs=document.querySelectorAll('.more-sub');
+  for(var i=0;i<subs.length;i++) subs[i].classList.remove('show');
+  var grid=document.querySelector('.more-grid');
+  if(grid) grid.style.display='grid';
+}
+function renderMoreHist(){
+  var box=document.getElementById('more-hist-box');
+  if(!box)return;
+  box.innerHTML=document.getElementById('hist-box').innerHTML;
+}
+function renderMoreTips(){
+  var container=document.getElementById('more-tips-content');
+  if(!container)return;
+  var tips=document.getElementById('t-tips');
+  if(tips){
+    var cards=tips.querySelectorAll('.tc, .season-card');
+    var html='';
+    for(var i=0;i<cards.length;i++) html+=cards[i].outerHTML;
+    container.innerHTML=html;
+  }
+}
+
+// ========== INIT ==========
+updateHomeDashboard();
+if(mapVisible) setTimeout(initMap,300);
+
+})();
+</script>
 </body>
 </html>
