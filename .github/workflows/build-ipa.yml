@@ -158,36 +158,44 @@ jobs:
             }
 
             // AVCaptureVideoDataOutputSampleBufferDelegate — throttled ~3fps
+            // ALL thread-safe: CIImage + CGImageDestination only, NO UIKit on background thread
             func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
               guard cameraRunning, !sendingFrame else { return }
               sendingFrame = true
 
-              guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else {
-                sendingFrame = false
-                return
-              }
-              let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
-              guard let cgImage = ciContext.createCGImage(ciImage, from: ciImage.extent) else {
-                sendingFrame = false
-                return
-              }
-              let fullImage = UIImage(cgImage: cgImage)
-              let maxW: CGFloat = 480
-              let scale = min(maxW / fullImage.size.width, 1.0)
-              let newSize = CGSize(width: fullImage.size.width * scale, height: fullImage.size.height * scale)
-              let renderer = UIGraphicsImageRenderer(size: newSize)
-              let resized = renderer.image { _ in
-                fullImage.draw(in: CGRect(origin: .zero, size: newSize))
-              }
-              guard let jpegData = resized.jpegData(compressionQuality: 0.35) else {
-                sendingFrame = false
-                return
-              }
-              let b64 = jpegData.base64EncodedString()
-              DispatchQueue.main.async { [weak self] in
-                self?.webView.evaluateJavaScript("if(window.nativeCameraFrame)window.nativeCameraFrame('data:image/jpeg;base64,\(b64)');", completionHandler: nil)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                  self?.sendingFrame = false
+              autoreleasepool {
+                guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else {
+                  sendingFrame = false
+                  return
+                }
+                // Scale down using CIImage transform (thread-safe)
+                let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
+                let imgW = ciImage.extent.width
+                let s = min(480.0 / imgW, 1.0)
+                let scaled = ciImage.transformed(by: CGAffineTransform(scaleX: s, y: s))
+
+                guard let cgImage = ciContext.createCGImage(scaled, from: scaled.extent) else {
+                  sendingFrame = false
+                  return
+                }
+                // JPEG encode using CGImageDestination (thread-safe, no UIKit)
+                let jpegData = NSMutableData()
+                guard let dest = CGImageDestinationCreateWithData(jpegData as CFMutableData, "public.jpeg" as CFString, 1, nil) else {
+                  sendingFrame = false
+                  return
+                }
+                let opts: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: 0.35]
+                CGImageDestinationAddImage(dest, cgImage, opts as CFDictionary)
+                guard CGImageDestinationFinalize(dest) else {
+                  sendingFrame = false
+                  return
+                }
+                let b64 = jpegData.base64EncodedString()
+                DispatchQueue.main.async { [weak self] in
+                  self?.webView.evaluateJavaScript("if(window.nativeCameraFrame)window.nativeCameraFrame('data:image/jpeg;base64,\(b64)');", completionHandler: nil)
+                  DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    self?.sendingFrame = false
+                  }
                 }
               }
             }
@@ -351,7 +359,7 @@ jobs:
             <key>CFBundleIdentifier</key>
             <string>com.truffle.detector</string>
             <key>CFBundleVersion</key>
-            <string>15</string>
+            <string>16</string>
             <key>CFBundleShortVersionString</key>
             <string>2.9</string>
             <key>CFBundlePackageType</key>
