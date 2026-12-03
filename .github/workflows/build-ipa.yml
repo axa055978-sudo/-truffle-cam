@@ -36,61 +36,35 @@ jobs:
           import AVFoundation
           import CoreLocation
 
-          // Custom URL scheme handler — pages loaded via custom scheme
-          // are treated as secure contexts by WebKit, enabling getUserMedia
-          class AppSchemeHandler: NSObject, WKURLSchemeHandler {
-            let htmlData: Data
-            init(htmlData: Data) {
-              self.htmlData = htmlData
-              super.init()
-            }
-            func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
-              let url = urlSchemeTask.request.url!
-              let response = HTTPURLResponse(
-                url: url, statusCode: 200, httpVersion: "HTTP/1.1",
-                headerFields: [
-                  "Content-Type": "text/html; charset=utf-8",
-                  "Content-Length": "\(htmlData.count)",
-                  "Access-Control-Allow-Origin": "*"
-                ]
-              )!
-              urlSchemeTask.didReceive(response)
-              urlSchemeTask.didReceive(htmlData)
-              urlSchemeTask.didFinish()
-            }
-            func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {}
-          }
-
           class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
             WKScriptMessageHandler, UIImagePickerControllerDelegate, UINavigationControllerDelegate,
-            CLLocationManagerDelegate {
+            CLLocationManagerDelegate, AVCaptureVideoDataOutputSampleBufferDelegate {
 
             var webView: WKWebView!
             var isPickerShowing = false
             var locationManager: CLLocationManager!
             var pageLoaded = false
             var lastKnownLocation: CLLocation?
-            var schemeHandler: AppSchemeHandler?
+
+            // Native camera via AVCaptureSession
+            var captureSession: AVCaptureSession?
+            var cameraRunning = false
+            var sendingFrame = false
+            let ciContext = CIContext()
 
             override func viewDidLoad() {
               super.viewDidLoad()
               view.backgroundColor = UIColor(red: 18/255, green: 16/255, blue: 13/255, alpha: 1)
 
-              // Load HTML data from bundle
-              guard let htmlURL = Bundle.main.url(forResource: "index", withExtension: "html"),
-                    let htmlData = try? Data(contentsOf: htmlURL) else { return }
-
               let config = WKWebViewConfiguration()
               config.allowsInlineMediaPlayback = true
               config.mediaTypesRequiringUserActionForPlayback = []
 
-              // Register custom scheme handler for secure context
-              schemeHandler = AppSchemeHandler(htmlData: htmlData)
-              config.setURLSchemeHandler(schemeHandler, forURLScheme: "truffle")
-
               let uc = config.userContentController
               uc.add(self, name: "nativeCamera")
               uc.add(self, name: "nativeGallery")
+              uc.add(self, name: "startCamera")
+              uc.add(self, name: "stopCamera")
 
               webView = WKWebView(frame: .zero, configuration: config)
               webView.translatesAutoresizingMaskIntoConstraints = false
@@ -108,8 +82,10 @@ jobs:
                 webView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
               ])
 
-              // Load from custom scheme (secure context = getUserMedia works)
-              webView.load(URLRequest(url: URL(string: "truffle://app/index.html")!))
+              // Load from file:// (getUserMedia impossible in WKWebView, using native camera instead)
+              if let htmlURL = Bundle.main.url(forResource: "index", withExtension: "html") {
+                webView.loadFileURL(htmlURL, allowingReadAccessTo: htmlURL.deletingLastPathComponent())
+              }
 
               locationManager = CLLocationManager()
               locationManager.delegate = self
@@ -117,6 +93,103 @@ jobs:
               locationManager.distanceFilter = kCLDistanceFilterNone
               locationManager.pausesLocationUpdatesAutomatically = false
               locationManager.requestWhenInUseAuthorization()
+            }
+
+            // MARK: - Native Camera (AVCaptureSession)
+            func startNativeCamera() {
+              if cameraRunning {
+                DispatchQueue.main.async { [weak self] in
+                  self?.webView.evaluateJavaScript("if(window.nativeCameraReady)window.nativeCameraReady();", completionHandler: nil)
+                }
+                return
+              }
+              AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
+                if granted {
+                  DispatchQueue.main.async { self?.setupCamera() }
+                } else {
+                  DispatchQueue.main.async {
+                    self?.webView.evaluateJavaScript("if(window.nativeCameraError)window.nativeCameraError('لم يتم السماح بالكاميرا');", completionHandler: nil)
+                  }
+                }
+              }
+            }
+
+            func setupCamera() {
+              let session = AVCaptureSession()
+              session.beginConfiguration()
+              session.sessionPreset = .medium
+
+              guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
+                    let input = try? AVCaptureDeviceInput(device: device),
+                    session.canAddInput(input) else {
+                webView.evaluateJavaScript("if(window.nativeCameraError)window.nativeCameraError('الكاميرا غير متاحة');", completionHandler: nil)
+                return
+              }
+              session.addInput(input)
+
+              let output = AVCaptureVideoDataOutput()
+              output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+              output.alwaysDiscardsLateVideoFrames = true
+              let queue = DispatchQueue(label: "camera.frames", qos: .userInitiated)
+              output.setSampleBufferDelegate(self, queue: queue)
+              guard session.canAddOutput(output) else {
+                webView.evaluateJavaScript("if(window.nativeCameraError)window.nativeCameraError('خطأ في إعداد الكاميرا');", completionHandler: nil)
+                return
+              }
+              session.addOutput(output)
+              session.commitConfiguration()
+
+              self.captureSession = session
+              self.cameraRunning = true
+
+              DispatchQueue.global(qos: .userInitiated).async {
+                session.startRunning()
+                DispatchQueue.main.async { [weak self] in
+                  self?.webView.evaluateJavaScript("if(window.nativeCameraReady)window.nativeCameraReady();", completionHandler: nil)
+                }
+              }
+            }
+
+            func stopNativeCamera() {
+              cameraRunning = false
+              DispatchQueue.global(qos: .background).async { [weak self] in
+                self?.captureSession?.stopRunning()
+              }
+            }
+
+            // AVCaptureVideoDataOutputSampleBufferDelegate — throttled ~3fps
+            func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+              guard cameraRunning, !sendingFrame else { return }
+              sendingFrame = true
+
+              guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else {
+                sendingFrame = false
+                return
+              }
+              let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
+              guard let cgImage = ciContext.createCGImage(ciImage, from: ciImage.extent) else {
+                sendingFrame = false
+                return
+              }
+              let fullImage = UIImage(cgImage: cgImage)
+              let maxW: CGFloat = 480
+              let scale = min(maxW / fullImage.size.width, 1.0)
+              let newSize = CGSize(width: fullImage.size.width * scale, height: fullImage.size.height * scale)
+              let renderer = UIGraphicsImageRenderer(size: newSize)
+              let resized = renderer.image { _ in
+                fullImage.draw(in: CGRect(origin: .zero, size: newSize))
+              }
+              guard let jpegData = resized.jpegData(compressionQuality: 0.35) else {
+                sendingFrame = false
+                return
+              }
+              let b64 = jpegData.base64EncodedString()
+              DispatchQueue.main.async { [weak self] in
+                self?.webView.evaluateJavaScript("if(window.nativeCameraFrame)window.nativeCameraFrame('data:image/jpeg;base64,\(b64)');", completionHandler: nil)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                  self?.sendingFrame = false
+                }
+              }
             }
 
             // MARK: - WKNavigationDelegate
@@ -128,13 +201,6 @@ jobs:
               let status = locationManager.authorizationStatus
               if status == .authorizedWhenInUse || status == .authorizedAlways {
                 locationManager.startUpdatingLocation()
-              }
-            }
-
-            func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-              // Fallback to file:// if custom scheme fails
-              if let htmlURL = Bundle.main.url(forResource: "index", withExtension: "html") {
-                webView.loadFileURL(htmlURL, allowingReadAccessTo: htmlURL.deletingLastPathComponent())
               }
             }
 
@@ -189,11 +255,18 @@ jobs:
               decisionHandler(.grant)
             }
 
-            // MARK: - Message Handlers (gallery only)
+            // MARK: - Message Handlers
             func userContentController(_ userContentController: WKUserContentController,
               didReceive message: WKScriptMessage) {
-              if message.name == "nativeCamera" || message.name == "nativeGallery" {
+              switch message.name {
+              case "startCamera":
+                startNativeCamera()
+              case "stopCamera":
+                stopNativeCamera()
+              case "nativeCamera", "nativeGallery":
                 openGallery()
+              default:
+                break
               }
             }
 
@@ -278,9 +351,9 @@ jobs:
             <key>CFBundleIdentifier</key>
             <string>com.truffle.detector</string>
             <key>CFBundleVersion</key>
-            <string>14</string>
+            <string>15</string>
             <key>CFBundleShortVersionString</key>
-            <string>2.8</string>
+            <string>2.9</string>
             <key>CFBundlePackageType</key>
             <string>APPL</string>
             <key>CFBundleExecutable</key>
