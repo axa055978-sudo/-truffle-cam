@@ -58,10 +58,17 @@ jobs:
 
               // Crash reporter — saves last crash for debug
               NSSetUncaughtExceptionHandler { exception in
-                let info = "\(exception.name.rawValue): \(exception.reason ?? "?")\n\(exception.callStackSymbols.prefix(5).joined(separator: "\n"))"
+                let info = "EXC: \(exception.name.rawValue): \(exception.reason ?? "?")"
                 UserDefaults.standard.set(info, forKey: "crash_info")
                 UserDefaults.standard.synchronize()
               }
+              // Signal handlers for EXC_BAD_ACCESS etc
+              signal(SIGABRT) { _ in UserDefaults.standard.set("SIG:ABORT", forKey: "crash_info"); UserDefaults.standard.synchronize() }
+              signal(SIGSEGV) { _ in UserDefaults.standard.set("SIG:SEGV", forKey: "crash_info"); UserDefaults.standard.synchronize() }
+              signal(SIGBUS) { _ in UserDefaults.standard.set("SIG:BUS", forKey: "crash_info"); UserDefaults.standard.synchronize() }
+              signal(SIGFPE) { _ in UserDefaults.standard.set("SIG:FPE", forKey: "crash_info"); UserDefaults.standard.synchronize() }
+              signal(SIGILL) { _ in UserDefaults.standard.set("SIG:ILL", forKey: "crash_info"); UserDefaults.standard.synchronize() }
+              signal(SIGTRAP) { _ in UserDefaults.standard.set("SIG:TRAP", forKey: "crash_info"); UserDefaults.standard.synchronize() }
 
               view.backgroundColor = UIColor(red: 18/255, green: 16/255, blue: 13/255, alpha: 1)
 
@@ -103,69 +110,84 @@ jobs:
               locationManager.requestWhenInUseAuthorization()
             }
 
-            // MARK: - Camera (AVCapturePhotoOutput — no background thread processing)
+            func logStep(_ s: String) {
+              UserDefaults.standard.set(s, forKey: "cam_step")
+              UserDefaults.standard.synchronize()
+            }
+
+            // MARK: - Camera (AVCapturePhotoOutput)
             func startNativeCamera() {
-              UserDefaults.standard.set("startNativeCamera called", forKey: "cam_step")
+              logStep("1-startCam")
               if cameraRunning {
+                logStep("1b-alreadyRunning")
                 webView.evaluateJavaScript("if(window.nativeCameraReady)window.nativeCameraReady();", completionHandler: nil)
                 return
               }
-              UserDefaults.standard.set("requesting camera access", forKey: "cam_step")
-              AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
-                DispatchQueue.main.async {
-                  if granted {
-                    UserDefaults.standard.set("access granted", forKey: "cam_step")
-                    self?.setupCamera()
-                  } else {
-                    self?.webView.evaluateJavaScript("if(window.nativeCameraError)window.nativeCameraError('denied');", completionHandler: nil)
+              logStep("2-checkStatus")
+              let status = AVCaptureDevice.authorizationStatus(for: .video)
+              logStep("3-status:\(status.rawValue)")
+              if status == .authorized {
+                logStep("4-authorized")
+                setupCamera()
+              } else if status == .notDetermined {
+                logStep("4-requesting")
+                AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
+                  DispatchQueue.main.async {
+                    if granted {
+                      self?.logStep("5-granted")
+                      self?.setupCamera()
+                    } else {
+                      self?.logStep("5-denied")
+                    }
                   }
                 }
+              } else {
+                logStep("4-denied:\(status.rawValue)")
               }
             }
 
             func setupCamera() {
-              UserDefaults.standard.set("setupCamera start", forKey: "cam_step")
+              logStep("S1-createSession")
               let session = AVCaptureSession()
+              logStep("S2-setPreset")
               session.sessionPreset = .medium
-
+              logStep("S3-getDevice")
               guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else {
-                UserDefaults.standard.set("ERROR: no camera device", forKey: "cam_step")
-                webView.evaluateJavaScript("if(window.nativeCameraError)window.nativeCameraError('no device');", completionHandler: nil)
+                logStep("ERR:noDevice")
                 return
               }
-              guard let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) else {
-                UserDefaults.standard.set("ERROR: cant create input", forKey: "cam_step")
-                webView.evaluateJavaScript("if(window.nativeCameraError)window.nativeCameraError('no input');", completionHandler: nil)
+              logStep("S4-createInput")
+              guard let input = try? AVCaptureDeviceInput(device: device) else {
+                logStep("ERR:noInput")
                 return
               }
+              logStep("S5-addInput")
+              guard session.canAddInput(input) else { logStep("ERR:cantAddIn"); return }
               session.addInput(input)
-
+              logStep("S6-createPhotoOut")
               let photo = AVCapturePhotoOutput()
-              guard session.canAddOutput(photo) else {
-                UserDefaults.standard.set("ERROR: cant add output", forKey: "cam_step")
-                webView.evaluateJavaScript("if(window.nativeCameraError)window.nativeCameraError('no output');", completionHandler: nil)
-                return
-              }
+              logStep("S7-addOutput")
+              guard session.canAddOutput(photo) else { logStep("ERR:cantAddOut"); return }
               session.addOutput(photo)
-
+              logStep("S8-storeRefs")
               self.captureSession = session
               self.photoOutput = photo
               self.cameraRunning = true
-
-              UserDefaults.standard.set("starting session", forKey: "cam_step")
+              logStep("S9-startRunning")
               DispatchQueue.global(qos: .userInitiated).async {
                 session.startRunning()
                 DispatchQueue.main.async { [weak self] in
                   guard let self = self else { return }
-                  UserDefaults.standard.set("session running, sending ready", forKey: "cam_step")
+                  self.logStep("S10-running")
                   self.webView.evaluateJavaScript("if(window.nativeCameraReady)window.nativeCameraReady();", completionHandler: nil)
+                  self.logStep("S11-timerStart")
                   self.scanTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
                     self?.captureFrame()
                   }
-                  // Capture first frame after short delay
                   DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
                     self?.captureFrame()
                   }
+                  self.logStep("S12-done")
                 }
               }
             }
@@ -395,7 +417,7 @@ jobs:
             <key>CFBundleIdentifier</key>
             <string>com.truffle.detector</string>
             <key>CFBundleVersion</key>
-            <string>17</string>
+            <string>18</string>
             <key>CFBundleShortVersionString</key>
             <string>3.0</string>
             <key>CFBundlePackageType</key>
