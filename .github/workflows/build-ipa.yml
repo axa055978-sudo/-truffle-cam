@@ -35,11 +35,10 @@ jobs:
           import WebKit
           import AVFoundation
           import CoreLocation
-          import ImageIO
 
           class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
             WKScriptMessageHandler, UIImagePickerControllerDelegate, UINavigationControllerDelegate,
-            CLLocationManagerDelegate, AVCaptureVideoDataOutputSampleBufferDelegate {
+            CLLocationManagerDelegate, AVCapturePhotoCaptureDelegate {
 
             var webView: WKWebView!
             var isPickerShowing = false
@@ -47,14 +46,23 @@ jobs:
             var pageLoaded = false
             var lastKnownLocation: CLLocation?
 
-            // Native camera via AVCaptureSession
+            // Camera — AVCapturePhotoOutput (simpler, all main-thread safe)
             var captureSession: AVCaptureSession?
+            var photoOutput: AVCapturePhotoOutput?
             var cameraRunning = false
-            var sendingFrame = false
-            let ciContext = CIContext()
+            var isCapturing = false
+            var scanTimer: Timer?
 
             override func viewDidLoad() {
               super.viewDidLoad()
+
+              // Crash reporter — saves last crash for debug
+              NSSetUncaughtExceptionHandler { exception in
+                let info = "\(exception.name.rawValue): \(exception.reason ?? "?")\n\(exception.callStackSymbols.prefix(5).joined(separator: "\n"))"
+                UserDefaults.standard.set(info, forKey: "crash_info")
+                UserDefaults.standard.synchronize()
+              }
+
               view.backgroundColor = UIColor(red: 18/255, green: 16/255, blue: 13/255, alpha: 1)
 
               let config = WKWebViewConfiguration()
@@ -83,7 +91,6 @@ jobs:
                 webView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
               ])
 
-              // Load from file:// (getUserMedia impossible in WKWebView, using native camera instead)
               if let htmlURL = Bundle.main.url(forResource: "index", withExtension: "html") {
                 webView.loadFileURL(htmlURL, allowingReadAccessTo: htmlURL.deletingLastPathComponent())
               }
@@ -96,114 +103,136 @@ jobs:
               locationManager.requestWhenInUseAuthorization()
             }
 
-            // MARK: - Native Camera (AVCaptureSession)
+            // MARK: - Camera (AVCapturePhotoOutput — no background thread processing)
             func startNativeCamera() {
+              UserDefaults.standard.set("startNativeCamera called", forKey: "cam_step")
               if cameraRunning {
-                DispatchQueue.main.async { [weak self] in
-                  self?.webView.evaluateJavaScript("if(window.nativeCameraReady)window.nativeCameraReady();", completionHandler: nil)
-                }
+                webView.evaluateJavaScript("if(window.nativeCameraReady)window.nativeCameraReady();", completionHandler: nil)
                 return
               }
+              UserDefaults.standard.set("requesting camera access", forKey: "cam_step")
               AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
-                if granted {
-                  DispatchQueue.main.async { self?.setupCamera() }
-                } else {
-                  DispatchQueue.main.async {
-                    self?.webView.evaluateJavaScript("if(window.nativeCameraError)window.nativeCameraError('لم يتم السماح بالكاميرا');", completionHandler: nil)
+                DispatchQueue.main.async {
+                  if granted {
+                    UserDefaults.standard.set("access granted", forKey: "cam_step")
+                    self?.setupCamera()
+                  } else {
+                    self?.webView.evaluateJavaScript("if(window.nativeCameraError)window.nativeCameraError('denied');", completionHandler: nil)
                   }
                 }
               }
             }
 
             func setupCamera() {
+              UserDefaults.standard.set("setupCamera start", forKey: "cam_step")
               let session = AVCaptureSession()
-              session.beginConfiguration()
               session.sessionPreset = .medium
 
-              guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
-                    let input = try? AVCaptureDeviceInput(device: device),
-                    session.canAddInput(input) else {
-                webView.evaluateJavaScript("if(window.nativeCameraError)window.nativeCameraError('الكاميرا غير متاحة');", completionHandler: nil)
+              guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else {
+                UserDefaults.standard.set("ERROR: no camera device", forKey: "cam_step")
+                webView.evaluateJavaScript("if(window.nativeCameraError)window.nativeCameraError('no device');", completionHandler: nil)
+                return
+              }
+              guard let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) else {
+                UserDefaults.standard.set("ERROR: cant create input", forKey: "cam_step")
+                webView.evaluateJavaScript("if(window.nativeCameraError)window.nativeCameraError('no input');", completionHandler: nil)
                 return
               }
               session.addInput(input)
 
-              let output = AVCaptureVideoDataOutput()
-              output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-              output.alwaysDiscardsLateVideoFrames = true
-              let queue = DispatchQueue(label: "camera.frames", qos: .userInitiated)
-              output.setSampleBufferDelegate(self, queue: queue)
-              guard session.canAddOutput(output) else {
-                webView.evaluateJavaScript("if(window.nativeCameraError)window.nativeCameraError('خطأ في إعداد الكاميرا');", completionHandler: nil)
+              let photo = AVCapturePhotoOutput()
+              guard session.canAddOutput(photo) else {
+                UserDefaults.standard.set("ERROR: cant add output", forKey: "cam_step")
+                webView.evaluateJavaScript("if(window.nativeCameraError)window.nativeCameraError('no output');", completionHandler: nil)
                 return
               }
-              session.addOutput(output)
-              session.commitConfiguration()
+              session.addOutput(photo)
 
               self.captureSession = session
+              self.photoOutput = photo
               self.cameraRunning = true
 
+              UserDefaults.standard.set("starting session", forKey: "cam_step")
               DispatchQueue.global(qos: .userInitiated).async {
                 session.startRunning()
                 DispatchQueue.main.async { [weak self] in
-                  self?.webView.evaluateJavaScript("if(window.nativeCameraReady)window.nativeCameraReady();", completionHandler: nil)
+                  guard let self = self else { return }
+                  UserDefaults.standard.set("session running, sending ready", forKey: "cam_step")
+                  self.webView.evaluateJavaScript("if(window.nativeCameraReady)window.nativeCameraReady();", completionHandler: nil)
+                  self.scanTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+                    self?.captureFrame()
+                  }
+                  // Capture first frame after short delay
+                  DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    self?.captureFrame()
+                  }
                 }
               }
             }
 
+            func captureFrame() {
+              guard cameraRunning, !isCapturing, let output = photoOutput,
+                    let session = captureSession, session.isRunning else { return }
+              isCapturing = true
+              let settings = AVCapturePhotoSettings()
+              output.capturePhoto(with: settings, delegate: self)
+            }
+
             func stopNativeCamera() {
               cameraRunning = false
+              scanTimer?.invalidate()
+              scanTimer = nil
+              isCapturing = false
               DispatchQueue.global(qos: .background).async { [weak self] in
                 self?.captureSession?.stopRunning()
               }
             }
 
-            // AVCaptureVideoDataOutputSampleBufferDelegate — throttled ~3fps
-            // ALL thread-safe: CIImage + CGImageDestination only, NO UIKit on background thread
-            func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-              guard cameraRunning, !sendingFrame else { return }
-              sendingFrame = true
+            // AVCapturePhotoCaptureDelegate
+            func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+              DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                self.isCapturing = false
+                guard self.cameraRunning else { return }
 
-              autoreleasepool {
-                guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else {
-                  sendingFrame = false
+                guard let data = photo.fileDataRepresentation() else {
+                  UserDefaults.standard.set("ERROR: no photo data", forKey: "cam_step")
                   return
                 }
-                // Scale down using CIImage transform (thread-safe)
-                let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
-                let imgW = ciImage.extent.width
-                let s = min(480.0 / imgW, 1.0)
-                let scaled = ciImage.transformed(by: CGAffineTransform(scaleX: s, y: s))
+                guard let img = UIImage(data: data) else { return }
+                let w: CGFloat = 480
+                let ratio = img.size.height / max(img.size.width, 1)
+                let size = CGSize(width: w, height: w * ratio)
+                UIGraphicsBeginImageContextWithOptions(size, true, 1.0)
+                img.draw(in: CGRect(origin: .zero, size: size))
+                let resized = UIGraphicsGetImageFromCurrentImageContext()
+                UIGraphicsEndImageContext()
 
-                guard let cgImage = ciContext.createCGImage(scaled, from: scaled.extent) else {
-                  sendingFrame = false
-                  return
-                }
-                // JPEG encode using CGImageDestination (thread-safe, no UIKit)
-                let jpegData = NSMutableData()
-                guard let dest = CGImageDestinationCreateWithData(jpegData as CFMutableData, "public.jpeg" as CFString, 1, nil) else {
-                  sendingFrame = false
-                  return
-                }
-                let opts: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: 0.35]
-                CGImageDestinationAddImage(dest, cgImage, opts as CFDictionary)
-                guard CGImageDestinationFinalize(dest) else {
-                  sendingFrame = false
-                  return
-                }
-                let b64 = jpegData.base64EncodedString()
-                DispatchQueue.main.async { [weak self] in
-                  self?.webView.evaluateJavaScript("if(window.nativeCameraFrame)window.nativeCameraFrame('data:image/jpeg;base64,\(b64)');", completionHandler: nil)
-                  DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                    self?.sendingFrame = false
-                  }
-                }
+                guard let jpeg = resized?.jpegData(compressionQuality: 0.35) else { return }
+                let b64 = jpeg.base64EncodedString()
+                self.webView.evaluateJavaScript("if(window.nativeCameraFrame)window.nativeCameraFrame('data:image/jpeg;base64,\(b64)');", completionHandler: nil)
               }
             }
 
             // MARK: - WKNavigationDelegate
             func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
               pageLoaded = true
+
+              // Show crash info from previous session if any
+              if let crash = UserDefaults.standard.string(forKey: "crash_info") {
+                let safe = crash.replacingOccurrences(of: "\\", with: "\\\\")
+                  .replacingOccurrences(of: "'", with: "\\'")
+                  .replacingOccurrences(of: "\n", with: "\\n")
+                webView.evaluateJavaScript("setTimeout(function(){var d=document.createElement('div');d.style.cssText='position:fixed;top:0;left:0;right:0;background:#c00;color:#fff;font:11px monospace;padding:8px;z-index:99999;white-space:pre-wrap';d.textContent='CRASH: '+'\(safe)';d.onclick=function(){this.remove()};document.body.appendChild(d)},1500);", completionHandler: nil)
+                UserDefaults.standard.removeObject(forKey: "crash_info")
+              }
+              // Show last cam step
+              if let step = UserDefaults.standard.string(forKey: "cam_step") {
+                let s = step.replacingOccurrences(of: "'", with: "\\'")
+                webView.evaluateJavaScript("setTimeout(function(){var d=document.createElement('div');d.style.cssText='position:fixed;bottom:60px;left:0;right:0;background:#333;color:#0f0;font:10px monospace;padding:4px;z-index:99999;text-align:center';d.textContent='Last: \(s)';d.onclick=function(){this.remove()};document.body.appendChild(d)},2000);", completionHandler: nil)
+                UserDefaults.standard.removeObject(forKey: "cam_step")
+              }
+
               if let loc = lastKnownLocation {
                 sendLocationToJS(loc)
               }
@@ -211,6 +240,12 @@ jobs:
               if status == .authorizedWhenInUse || status == .authorizedAlways {
                 locationManager.startUpdatingLocation()
               }
+            }
+
+            // Handle WebView process crash
+            func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+              UserDefaults.standard.set("WebView process terminated", forKey: "crash_info")
+              webView.reload()
             }
 
             // MARK: - CLLocationManagerDelegate
@@ -360,9 +395,9 @@ jobs:
             <key>CFBundleIdentifier</key>
             <string>com.truffle.detector</string>
             <key>CFBundleVersion</key>
-            <string>16</string>
+            <string>17</string>
             <key>CFBundleShortVersionString</key>
-            <string>2.9</string>
+            <string>3.0</string>
             <key>CFBundlePackageType</key>
             <string>APPL</string>
             <key>CFBundleExecutable</key>
