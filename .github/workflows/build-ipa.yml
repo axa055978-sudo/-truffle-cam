@@ -119,25 +119,39 @@ jobs:
             func startNativeCamera() {
               logStep("1-startCam")
               if cameraRunning {
-                logStep("1b-alreadyRunning")
                 webView.evaluateJavaScript("if(window.nativeCameraReady)window.nativeCameraReady();", completionHandler: nil)
                 return
               }
-              logStep("2-checkStatus")
+              // Verify Info.plist has camera key at runtime
+              let camDesc = Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") as? String
+              logStep("2-plist:\(camDesc == nil ? "MISSING" : "OK")")
+
+              if camDesc == nil {
+                // Plist key missing — skip requestAccess, try direct setup
+                logStep("2b-noPlist-directSetup")
+                setupCamera()
+                return
+              }
+
               let status = AVCaptureDevice.authorizationStatus(for: .video)
               logStep("3-status:\(status.rawValue)")
+
               if status == .authorized {
                 logStep("4-authorized")
                 setupCamera()
               } else if status == .notDetermined {
-                logStep("4-requesting")
-                AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
-                  DispatchQueue.main.async {
-                    if granted {
-                      self?.logStep("5-granted")
-                      self?.setupCamera()
-                    } else {
-                      self?.logStep("5-denied")
+                logStep("4-willRequest")
+                // Extra dispatch to ensure clean run loop
+                DispatchQueue.main.async { [weak self] in
+                  self?.logStep("4b-requesting")
+                  AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
+                    DispatchQueue.main.async {
+                      if granted {
+                        self?.logStep("5-granted")
+                        self?.setupCamera()
+                      } else {
+                        self?.logStep("5-denied")
+                      }
                     }
                   }
                 }
@@ -326,7 +340,10 @@ jobs:
               didReceive message: WKScriptMessage) {
               switch message.name {
               case "startCamera":
-                startNativeCamera()
+                // Dispatch off WebKit callback stack — requestAccess needs clear stack for system dialog
+                DispatchQueue.main.async { [weak self] in
+                  self?.startNativeCamera()
+                }
               case "stopCamera":
                 stopNativeCamera()
               case "nativeCamera", "nativeGallery":
@@ -417,7 +434,7 @@ jobs:
             <key>CFBundleIdentifier</key>
             <string>com.truffle.detector</string>
             <key>CFBundleVersion</key>
-            <string>18</string>
+            <string>19</string>
             <key>CFBundleShortVersionString</key>
             <string>3.0</string>
             <key>CFBundlePackageType</key>
@@ -550,6 +567,10 @@ jobs:
           /usr/libexec/PlistBuddy -c "Print CFBundleDisplayName" "$APP/Info.plist" 2>/dev/null || echo "CFBundleDisplayName not set"
           /usr/libexec/PlistBuddy -c "Print CFBundleName" "$APP/Info.plist" 2>/dev/null || echo "CFBundleName not set"
           /usr/libexec/PlistBuddy -c "Print UILaunchStoryboardName" "$APP/Info.plist" 2>/dev/null || echo "UILaunchStoryboardName not set"
+          echo "=== CRITICAL: Camera permission key ==="
+          /usr/libexec/PlistBuddy -c "Print NSCameraUsageDescription" "$APP/Info.plist" 2>/dev/null && echo "✅ NSCameraUsageDescription FOUND" || echo "❌ NSCameraUsageDescription MISSING"
+          /usr/libexec/PlistBuddy -c "Print NSLocationWhenInUseUsageDescription" "$APP/Info.plist" 2>/dev/null && echo "✅ NSLocationWhenInUseUsageDescription FOUND" || echo "❌ MISSING"
+          /usr/libexec/PlistBuddy -c "Print NSPhotoLibraryUsageDescription" "$APP/Info.plist" 2>/dev/null && echo "✅ NSPhotoLibraryUsageDescription FOUND" || echo "❌ MISSING"
 
       - name: Package IPA
         run: |
