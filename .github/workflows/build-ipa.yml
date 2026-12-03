@@ -434,7 +434,7 @@ jobs:
             <key>CFBundleIdentifier</key>
             <string>com.truffle.detector</string>
             <key>CFBundleVersion</key>
-            <string>19</string>
+            <string>20</string>
             <key>CFBundleShortVersionString</key>
             <string>3.0</string>
             <key>CFBundlePackageType</key>
@@ -508,6 +508,9 @@ jobs:
                 properties:
                   UILaunchStoryboardName: LaunchScreen
                   CFBundleDisplayName: "كاشف الفقع"
+                  NSCameraUsageDescription: "التطبيق يحتاج الكاميرا لتحليل التربة واكتشاف الفقع"
+                  NSLocationWhenInUseUsageDescription: "التطبيق يحتاج موقعك لحساب المسافة لمناطق الفقع"
+                  NSPhotoLibraryUsageDescription: "اختيار صور من المعرض للتحليل"
               settings:
                 CODE_SIGNING_ALLOWED: "NO"
                 CODE_SIGN_IDENTITY: ""
@@ -546,6 +549,15 @@ jobs:
           echo "Found app at: $APP"
           cp index.html "$APP/index.html"
           echo "HTML injected"
+          echo ""
+          echo "=== FORCE-INJECTING permission keys into Info.plist ==="
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'التطبيق يحتاج الكاميرا لتحليل التربة واكتشاف الفقع'" "$APP/Info.plist" 2>/dev/null || \
+          /usr/libexec/PlistBuddy -c "Set :NSCameraUsageDescription 'التطبيق يحتاج الكاميرا لتحليل التربة واكتشاف الفقع'" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string 'التطبيق يحتاج موقعك لحساب المسافة لمناطق الفقع'" "$APP/Info.plist" 2>/dev/null || \
+          /usr/libexec/PlistBuddy -c "Set :NSLocationWhenInUseUsageDescription 'التطبيق يحتاج موقعك لحساب المسافة لمناطق الفقع'" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'اختيار صور من المعرض للتحليل'" "$APP/Info.plist" 2>/dev/null || \
+          /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryUsageDescription 'اختيار صور من المعرض للتحليل'" "$APP/Info.plist"
+          echo "Permission keys injected ✅"
           echo ""
           echo "=== App bundle contents ==="
           ls -la "$APP/"
