@@ -35,6 +35,7 @@ jobs:
           import WebKit
           import AVFoundation
           import CoreLocation
+          import ImageIO
 
           class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
             WKScriptMessageHandler, UIImagePickerControllerDelegate, UINavigationControllerDelegate,
