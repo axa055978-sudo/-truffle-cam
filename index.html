@@ -135,7 +135,7 @@ nav button .ni svg{width:100%;height:100%}
 .nav-close{background:var(--red);border:none;color:#fff;width:34px;height:34px;border-radius:50%;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .nav-compass-row{display:flex;flex-direction:column;align-items:center;padding:8px 0 12px;gap:6px}
 .nav-compass-wrap{position:relative;display:flex;align-items:center;justify-content:center}
-.nav-compass-wrap svg{transition:transform .3s ease-out}
+.nav-compass-wrap svg{transition:transform .5s cubic-bezier(.25,.1,.25,1)}
 .nav-compass-dist{position:absolute;bottom:-2px;background:var(--card2);color:var(--gold);font-size:11px;font-weight:800;padding:2px 10px;border-radius:8px;border:1px solid var(--dim3)}
 .nav-compass-hint{font-size:10px;color:var(--dim);text-align:center}
 .nav-stats-row{display:flex;gap:0;background:var(--card);border-radius:12px;overflow:hidden}
@@ -699,6 +699,9 @@ var hist=[];
 try{hist=JSON.parse(localStorage.getItem('trf_hist2')||'[]')}catch(e){hist=[];}
 var navTarget=null;
 var deviceHeading=null;
+var smoothedHeading=null;
+var gpsHeading=null;
+var lastMapRotate=0;
 
 var vid=document.getElementById('vid');
 var cvs=document.getElementById('cvs');
@@ -822,8 +825,10 @@ updateProUI();
 // Native GPS bridge — Swift sends coordinates directly via evaluateJavaScript
 // This bypasses navigator.geolocation limitations with file:// URLs in WKWebView
 var lastNearbyUpdate=0;
-function handleGPSUpdate(lat,lng,speed,alt){
+function handleGPSUpdate(lat,lng,speed,alt,course){
   gLat=lat;gLng=lng;gSpeed=speed;gAlt=alt;
+  // Store GPS course heading (valid when speed > 0 and course >= 0)
+  if(course!==undefined&&course>=0){gpsHeading=course;}else{gpsHeading=null;}
   var badge=document.getElementById('gps-badge');
   badge.style.display='inline';
   badge.innerHTML='<svg style="width:12px;height:12px;vertical-align:-1px;margin-left:4px" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/></svg> '+gLat.toFixed(4)+', '+gLng.toFixed(4);
@@ -894,13 +899,30 @@ function requestCompassPermission(){
   }
 }
 function handleOrientation(e){
-  if(e.webkitCompassHeading!==undefined) deviceHeading=e.webkitCompassHeading;
-  else if(e.alpha!==null) deviceHeading=(360-e.alpha)%360;
+  var raw;
+  if(e.webkitCompassHeading!==undefined) raw=e.webkitCompassHeading;
+  else if(e.alpha!==null) raw=(360-e.alpha)%360;
+  else return;
+  // Use GPS heading when moving >7 km/h (more stable than compass)
+  if(gpsHeading!==null&&gSpeed&&gSpeed>2){raw=gpsHeading;}
+  // Low-pass filter — smooth out compass jitter
+  if(smoothedHeading===null){smoothedHeading=raw;}
+  else{
+    var diff=raw-smoothedHeading;
+    if(diff>180)diff-=360;if(diff<-180)diff+=360;
+    // Ignore tiny changes <1.5 degrees (noise)
+    if(Math.abs(diff)<1.5)return;
+    // Smoothing factor: lower = smoother (0.12 very smooth)
+    smoothedHeading=(smoothedHeading+diff*0.12+360)%360;
+  }
+  deviceHeading=smoothedHeading;
   updateNavPanel();
   updateFloatingCompass();
-  // Rotate map with compass during navigation
-  if(navFollowMode&&navTarget&&glMap&&deviceHeading!==null){
-    glMap.easeTo({bearing:deviceHeading,duration:300});
+  // Throttle map rotation to every 400ms for stability
+  var now=Date.now();
+  if(navFollowMode&&navTarget&&glMap&&deviceHeading!==null&&now-lastMapRotate>400){
+    lastMapRotate=now;
+    glMap.easeTo({bearing:deviceHeading,duration:600});
     updateNavMarker();
   }
 }
@@ -1750,8 +1772,9 @@ function updateNavPanel(){
   // Update compass arrow — rotate to point toward destination
   var arrowEl=document.getElementById('nav-compass-arrow');
   if(arrowEl){
-    // Arrow rotation = destination bearing - device heading
+    // Arrow rotation = destination bearing - device heading (smoothed)
     var rotation=brng-(deviceHeading||0);
+    arrowEl.style.transition='transform .6s cubic-bezier(.25,.1,.25,1)';
     arrowEl.style.transform='rotate('+rotation+'deg)';
   }
   var compassDist=document.getElementById('nav-compass-dist');
@@ -1815,6 +1838,7 @@ function updateNavMarker(){
   if(!userMarkerGL){
     var el=document.createElement('div');
     el.innerHTML='<div class="user-nav-arrow"><svg viewBox="0 0 20 28" fill="none"><path d="M10 0L20 24L10 18L0 24Z" fill="#5B9BD5" stroke="#fff" stroke-width="1.5"/></svg></div>';
+    el.style.transition='transform .6s cubic-bezier(.25,.1,.25,1)';
     el.style.transform='rotate('+heading+'deg)';
     userMarkerGL=new maplibregl.Marker({element:el,rotationAlignment:'map'}).setLngLat([gLng,gLat]).addTo(glMap);
   }else{
@@ -1822,6 +1846,7 @@ function updateNavMarker(){
     if(!el.querySelector('.user-nav-arrow')){
       el.innerHTML='<div class="user-nav-arrow"><svg viewBox="0 0 20 28" fill="none"><path d="M10 0L20 24L10 18L0 24Z" fill="#5B9BD5" stroke="#fff" stroke-width="1.5"/></svg></div>';
     }
+    el.style.transition='transform .6s cubic-bezier(.25,.1,.25,1)';
     el.style.transform='rotate('+heading+'deg)';
     userMarkerGL.setLngLat([gLng,gLat]);
   }
@@ -2177,7 +2202,7 @@ function updateFloatingCompass(){
   var deg=deviceHeading!==null?deviceHeading:0;
   var ringEl=document.getElementById('mc-ring');
   var degEl=document.getElementById('mc-deg');
-  if(ringEl) ringEl.style.transform='rotate('+ (-deg) +'deg)';
+  if(ringEl){ringEl.style.transition='transform .6s cubic-bezier(.25,.1,.25,1)';ringEl.style.transform='rotate('+ (-deg) +'deg)';}
   if(degEl){
     var dirs=['ش','ش.شر','شر.ش','شر','شر.ج','ج.شر','ج','ج.غ','غ.ج','غ','غ.ش','ش.غ'];
     var label=dirs[Math.round(deg/30)%12];

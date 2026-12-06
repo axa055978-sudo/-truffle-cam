@@ -195,7 +195,7 @@ jobs:
                   self.logStep("S10-running")
                   self.webView.evaluateJavaScript("if(window.nativeCameraReady)window.nativeCameraReady();", completionHandler: nil)
                   self.logStep("S11-timerStart")
-                  self.scanTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+                  self.scanTimer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in
                     self?.captureFrame()
                   }
                   DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
@@ -311,7 +311,8 @@ jobs:
               let lng = loc.coordinate.longitude
               let spd = loc.speed >= 0 ? loc.speed : 0
               let alt = loc.altitude
-              let js = "if(window.nativeGPSUpdate)window.nativeGPSUpdate(\(lat),\(lng),\(spd),\(alt));"
+              let crs = loc.course >= 0 ? loc.course : -1
+              let js = "if(window.nativeGPSUpdate)window.nativeGPSUpdate(\(lat),\(lng),\(spd),\(alt),\(crs));"
               webView.evaluateJavaScript(js, completionHandler: nil)
             }
 
