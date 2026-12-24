@@ -2,6 +2,9 @@ name: Build Truffle IPA
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-15
