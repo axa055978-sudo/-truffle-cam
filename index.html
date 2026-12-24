@@ -843,7 +843,7 @@ function handleGPSUpdate(lat,lng,speed,alt,course){
   if(navFollowMode&&navTarget&&glMap){
     var navBrng=bearing(gLat,gLng,navTarget.lat,navTarget.lng);
     var mapBearing=deviceHeading!==null?deviceHeading:navBrng;
-    glMap.easeTo({center:[gLng,gLat],bearing:mapBearing,pitch:50,duration:600});
+    glMap.easeTo({center:[gLng,gLat],bearing:mapBearing,pitch:50,duration:1000,easing:function(t){return t*(2-t);}});
     addNavLine();updateNavMarker();
   }else if(navTarget&&glMap){addNavLine();}
 }
@@ -903,26 +903,26 @@ function handleOrientation(e){
   if(e.webkitCompassHeading!==undefined) raw=e.webkitCompassHeading;
   else if(e.alpha!==null) raw=(360-e.alpha)%360;
   else return;
-  // Use GPS heading when moving >7 km/h (more stable than compass)
-  if(gpsHeading!==null&&gSpeed&&gSpeed>2){raw=gpsHeading;}
-  // Low-pass filter — smooth out compass jitter
+  // Use GPS heading when moving >5 km/h (much more stable than compass)
+  if(gpsHeading!==null&&gSpeed&&gSpeed>1.4){raw=gpsHeading;}
+  // Heavy low-pass filter — super smooth compass
   if(smoothedHeading===null){smoothedHeading=raw;}
   else{
     var diff=raw-smoothedHeading;
     if(diff>180)diff-=360;if(diff<-180)diff+=360;
-    // Ignore tiny changes <1.5 degrees (noise)
-    if(Math.abs(diff)<1.5)return;
-    // Smoothing factor: lower = smoother (0.12 very smooth)
-    smoothedHeading=(smoothedHeading+diff*0.12+360)%360;
+    // Ignore tiny jitter <2 degrees
+    if(Math.abs(diff)<2)return;
+    // Very heavy smoothing: 0.08 = extremely smooth, lag is acceptable for navigation
+    smoothedHeading=(smoothedHeading+diff*0.08+360)%360;
   }
   deviceHeading=smoothedHeading;
   updateNavPanel();
   updateFloatingCompass();
-  // Throttle map rotation to every 400ms for stability
+  // Throttle map rotation to every 500ms for maximum stability
   var now=Date.now();
-  if(navFollowMode&&navTarget&&glMap&&deviceHeading!==null&&now-lastMapRotate>400){
+  if(navFollowMode&&navTarget&&glMap&&deviceHeading!==null&&now-lastMapRotate>500){
     lastMapRotate=now;
-    glMap.easeTo({bearing:deviceHeading,duration:600});
+    glMap.easeTo({bearing:deviceHeading,duration:800,easing:function(t){return t*(2-t);}});
     updateNavMarker();
   }
 }

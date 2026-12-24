@@ -35,10 +35,11 @@ jobs:
           import WebKit
           import AVFoundation
           import CoreLocation
+          import CoreImage
 
           class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
             WKScriptMessageHandler, UIImagePickerControllerDelegate, UINavigationControllerDelegate,
-            CLLocationManagerDelegate, AVCapturePhotoCaptureDelegate {
+            CLLocationManagerDelegate, AVCaptureVideoDataOutputSampleBufferDelegate {
 
             var webView: WKWebView!
             var isPickerShowing = false
@@ -46,12 +47,13 @@ jobs:
             var pageLoaded = false
             var lastKnownLocation: CLLocation?
 
-            // Camera — AVCapturePhotoOutput (simpler, all main-thread safe)
+            // Camera — AVCaptureVideoDataOutput (continuous smooth video stream)
             var captureSession: AVCaptureSession?
-            var photoOutput: AVCapturePhotoOutput?
+            var videoOutput: AVCaptureVideoDataOutput?
             var cameraRunning = false
-            var isCapturing = false
-            var scanTimer: Timer?
+            var frameCounter = 0
+            let ciCtx = CIContext(options: [.useSoftwareRenderer: false])
+            let cameraQueue = DispatchQueue(label: "cam.q", qos: .userInitiated)
 
             override func viewDidLoad() {
               super.viewDidLoad()
@@ -178,74 +180,58 @@ jobs:
               logStep("S5-addInput")
               guard session.canAddInput(input) else { logStep("ERR:cantAddIn"); return }
               session.addInput(input)
-              logStep("S6-createPhotoOut")
-              let photo = AVCapturePhotoOutput()
+              logStep("S6-createVideoOut")
+              let video = AVCaptureVideoDataOutput()
+              video.alwaysDiscardsLateVideoFrames = true
+              video.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+              video.setSampleBufferDelegate(self, queue: cameraQueue)
               logStep("S7-addOutput")
-              guard session.canAddOutput(photo) else { logStep("ERR:cantAddOut"); return }
-              session.addOutput(photo)
+              guard session.canAddOutput(video) else { logStep("ERR:cantAddOut"); return }
+              session.addOutput(video)
               logStep("S8-storeRefs")
               self.captureSession = session
-              self.photoOutput = photo
+              self.videoOutput = video
               self.cameraRunning = true
+              self.frameCounter = 0
               logStep("S9-startRunning")
-              DispatchQueue.global(qos: .userInitiated).async {
+              cameraQueue.async {
                 session.startRunning()
                 DispatchQueue.main.async { [weak self] in
-                  guard let self = self else { return }
-                  self.logStep("S10-running")
-                  self.webView.evaluateJavaScript("if(window.nativeCameraReady)window.nativeCameraReady();", completionHandler: nil)
-                  self.logStep("S11-timerStart")
-                  self.scanTimer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in
-                    self?.captureFrame()
-                  }
-                  DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                    self?.captureFrame()
-                  }
-                  self.logStep("S12-done")
+                  self?.logStep("S10-running-video")
+                  self?.webView.evaluateJavaScript("if(window.nativeCameraReady)window.nativeCameraReady();", completionHandler: nil)
+                  self?.logStep("S11-done")
                 }
               }
-            }
-
-            func captureFrame() {
-              guard cameraRunning, !isCapturing, let output = photoOutput,
-                    let session = captureSession, session.isRunning else { return }
-              isCapturing = true
-              let settings = AVCapturePhotoSettings()
-              output.capturePhoto(with: settings, delegate: self)
             }
 
             func stopNativeCamera() {
               cameraRunning = false
-              scanTimer?.invalidate()
-              scanTimer = nil
-              isCapturing = false
-              DispatchQueue.global(qos: .background).async { [weak self] in
+              frameCounter = 0
+              cameraQueue.async { [weak self] in
                 self?.captureSession?.stopRunning()
               }
             }
 
-            // AVCapturePhotoCaptureDelegate
-            func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+            // AVCaptureVideoDataOutputSampleBufferDelegate — continuous video frames
+            func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+              frameCounter += 1
+              // Send every 3rd frame (~10fps from 30fps camera)
+              guard frameCounter % 3 == 0, cameraRunning else { return }
+
+              guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+              let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
+
+              // Scale to 480px width on GPU
+              let scale = 480.0 / ciImage.extent.width
+              let scaled = ciImage.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+              guard let cgImage = ciCtx.createCGImage(scaled, from: scaled.extent) else { return }
+
+              let uiImage = UIImage(cgImage: cgImage)
+              guard let jpeg = uiImage.jpegData(compressionQuality: 0.4) else { return }
+              let b64 = jpeg.base64EncodedString()
+
               DispatchQueue.main.async { [weak self] in
-                guard let self = self else { return }
-                self.isCapturing = false
-                guard self.cameraRunning else { return }
-
-                guard let data = photo.fileDataRepresentation() else {
-                  UserDefaults.standard.set("ERROR: no photo data", forKey: "cam_step")
-                  return
-                }
-                guard let img = UIImage(data: data) else { return }
-                let w: CGFloat = 480
-                let ratio = img.size.height / max(img.size.width, 1)
-                let size = CGSize(width: w, height: w * ratio)
-                UIGraphicsBeginImageContextWithOptions(size, true, 1.0)
-                img.draw(in: CGRect(origin: .zero, size: size))
-                let resized = UIGraphicsGetImageFromCurrentImageContext()
-                UIGraphicsEndImageContext()
-
-                guard let jpeg = resized?.jpegData(compressionQuality: 0.35) else { return }
-                let b64 = jpeg.base64EncodedString()
+                guard let self = self, self.cameraRunning else { return }
                 self.webView.evaluateJavaScript("if(window.nativeCameraFrame)window.nativeCameraFrame('data:image/jpeg;base64,\(b64)');", completionHandler: nil)
               }
             }
