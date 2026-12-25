@@ -177,6 +177,8 @@ nav button .ni svg{width:100%;height:100%}
 #map-view.nav-mode .coord-search,
 #map-view.nav-mode .map-layer-btn,
 #map-view.nav-mode .map-track-btn,
+#map-view.nav-mode .map-tools-btn,
+#map-view.nav-mode .map-tools-panel,
 #map-view.nav-mode .map-info-bar,
 #map-view.nav-mode .map-legend{display:none!important}
 #map-view.nav-mode .map-compass{top:16px}
@@ -188,84 +190,94 @@ body.nav-active main{padding-bottom:0!important}
 .user-nav-arrow svg{width:100%;height:100%}
 
 /* Map View */
-#map-view{position:relative;width:100%;flex:1;background:var(--card);overflow:hidden;display:none}
+#map-view{position:relative;width:100%;flex:1;background:var(--bg);overflow:hidden;display:none}
 #map-view.show{display:flex;flex-direction:column}
 #map-container{flex:1;width:100%;z-index:1}
-/* Coordinate Search */
-.coord-search{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:1000;display:flex;gap:5px;direction:ltr;width:calc(100% - 100px)}
-.coord-search input{flex:1;padding:10px 14px;border-radius:12px;border:1px solid var(--glass2);background:rgba(6,6,11,.88);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:var(--text);font-size:16px;font-family:'SF Mono',Menlo,monospace;text-align:center;outline:none;letter-spacing:.5px;transition:all .3s var(--ease)}
-.coord-search input::placeholder{color:var(--dim2);font-size:13px;font-family:-apple-system,sans-serif;letter-spacing:0}
-.coord-search input:focus{border-color:var(--gold);box-shadow:0 0 16px rgba(232,184,75,.2)}
-.coord-search button{padding:8px 16px;border-radius:12px;border:none;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#06060B;font-weight:800;font-size:14px;cursor:pointer;white-space:nowrap;box-shadow:0 2px 12px rgba(232,184,75,.3);transition:all .2s var(--ease)}
+/* Search bar — clean, app font */
+.coord-search{position:absolute;top:10px;left:12px;right:12px;z-index:1000;display:flex;gap:6px;direction:rtl}
+.coord-search input{flex:1;padding:10px 14px;border-radius:var(--radius);border:1px solid var(--glass2);background:rgba(6,6,11,.88);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:var(--text);font-size:14px;font-family:-apple-system,sans-serif;text-align:right;outline:none;transition:all .3s var(--ease)}
+.coord-search input::placeholder{color:var(--dim2);font-size:12px}
+.coord-search input:focus{border-color:var(--gold);box-shadow:0 0 12px rgba(232,184,75,.15)}
+.coord-search button{padding:8px 14px;border-radius:var(--radius);border:none;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#06060B;font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(232,184,75,.2);transition:all .2s var(--ease)}
 .coord-search button:active{transform:scale(.95)}
-.search-results{position:absolute;top:100%;left:0;right:0;margin-top:6px;background:rgba(6,6,11,.94);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:14px;border:1px solid rgba(232,184,75,.12);box-shadow:0 12px 40px rgba(0,0,0,.6);max-height:260px;overflow-y:auto;z-index:1001;display:none}
+.search-results{position:absolute;top:100%;left:0;right:0;margin-top:6px;background:rgba(6,6,11,.94);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:var(--radius);border:1px solid rgba(232,184,75,.12);box-shadow:0 12px 40px rgba(0,0,0,.6);max-height:240px;overflow-y:auto;z-index:1001;display:none}
 .search-results.show{display:block}
-.search-result-item{padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.04);cursor:pointer;direction:rtl;transition:background .15s}
+.search-result-item{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.04);cursor:pointer;direction:rtl;transition:background .15s}
 .search-result-item:last-child{border-bottom:none}
 .search-result-item:active{background:rgba(232,184,75,.12)}
-.search-result-name{font-size:14px;font-weight:700;margin-bottom:2px}
-.search-result-region{font-size:11px;color:var(--dim)}
-.search-result-cat{display:inline-block;padding:2px 8px;border-radius:6px;font-size:9px;font-weight:800;margin-left:6px;vertical-align:middle}
-.search-no-results{padding:16px;text-align:center;color:var(--dim);font-size:13px;direction:rtl}
-.map-layer-btn{position:absolute;top:120px;left:8px;background:rgba(6,6,11,.85);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--glass2);color:var(--dim);padding:8px 14px;border-radius:11px;font-size:12px;font-weight:700;cursor:pointer;z-index:1000;display:flex;align-items:center;gap:5px;transition:all .2s var(--ease)}
-.map-layer-btn:active{background:rgba(6,6,11,.95)}
-.map-layer-btn svg{width:14px;height:14px}
-.map-legend{position:absolute;bottom:8px;left:8px;display:flex;gap:8px;z-index:1000;flex-wrap:wrap}
-.legend-item{display:flex;align-items:center;gap:3px;font-size:9px;color:var(--dim);font-weight:700;cursor:pointer;padding:5px 10px;border-radius:8px;background:rgba(6,6,11,.8);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--glass2);transition:all .25s var(--ease)}
-.legend-item.on{opacity:1}
-.legend-item:not(.on){opacity:.35}
-.legend-dot{width:8px;height:8px;border-radius:50%}
-/* Floating compass on map */
-.map-compass{position:absolute;top:60px;right:8px;z-index:1000;width:72px;height:72px;cursor:pointer}
-.mc-ring{width:72px;height:72px;border-radius:50%;background:rgba(6,6,11,.85);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--glass2);position:relative;display:flex;align-items:center;justify-content:center;transition:transform .3s ease-out}
-.mc-dirs{position:absolute;inset:0;font-size:8px;font-weight:800;color:var(--dim)}
-.mc-dirs span{position:absolute}
-.mc-dirs .mc-n{top:5px;left:50%;transform:translateX(-50%);color:var(--red)}
-.mc-dirs .mc-s{bottom:5px;left:50%;transform:translateX(-50%)}
-.mc-dirs .mc-e{right:7px;top:50%;transform:translateY(-50%)}
-.mc-dirs .mc-w{left:7px;top:50%;transform:translateY(-50%)}
-.mc-needle{position:absolute;top:50%;left:50%;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:22px solid var(--red);transform-origin:center center;transform:translate(-50%,-85%)}
-.mc-needle::after{content:'';width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:16px solid var(--dim2);position:absolute;top:22px;left:-4px}
-.mc-dot{width:5px;height:5px;border-radius:50%;background:#fff;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1}
-.mc-deg{position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:800;color:var(--text);white-space:nowrap;text-shadow:0 1px 4px rgba(0,0,0,.8)}
-/* Track recording btn */
-.map-track-btn{position:absolute;top:168px;left:8px;background:rgba(6,6,11,.85);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--glass2);color:var(--dim);padding:8px 14px;border-radius:11px;font-size:12px;font-weight:700;cursor:pointer;z-index:1000;display:flex;align-items:center;gap:5px;transition:all .2s var(--ease)}
-.map-track-btn.recording{border-color:var(--red);color:var(--red);animation:recBlink 1.2s infinite}
+.search-result-name{font-size:13px;font-weight:700;margin-bottom:1px}
+.search-result-region{font-size:10px;color:var(--dim)}
+.search-result-cat{display:inline-block;padding:2px 7px;border-radius:6px;font-size:8px;font-weight:800;margin-left:6px;vertical-align:middle}
+.search-no-results{padding:14px;text-align:center;color:var(--dim);font-size:12px;direction:rtl}
+/* Map tools menu — single button that opens a panel */
+.map-tools-btn{position:absolute;top:56px;left:12px;width:36px;height:36px;border-radius:10px;border:1px solid var(--glass2);background:rgba(6,6,11,.85);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:var(--dim);cursor:pointer;z-index:1000;display:flex;align-items:center;justify-content:center;transition:all .2s var(--ease)}
+.map-tools-btn:active{background:rgba(6,6,11,.95)}
+.map-tools-btn svg{width:18px;height:18px}
+.map-tools-panel{position:absolute;top:56px;left:56px;z-index:1000;display:none;gap:6px;align-items:flex-start}
+.map-tools-panel.show{display:flex}
+.map-tool-item{padding:7px 12px;border-radius:10px;border:1px solid var(--glass2);background:rgba(6,6,11,.85);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:var(--dim);font-size:11px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:4px;white-space:nowrap;transition:all .2s var(--ease)}
+.map-tool-item:active{background:rgba(6,6,11,.95)}
+.map-tool-item svg{width:13px;height:13px}
+.map-tool-item.recording{border-color:var(--red);color:var(--red);animation:recBlink 1.2s infinite}
 @keyframes recBlink{0%,100%{opacity:1}50%{opacity:.5}}
-/* Info bar */
-.map-info-bar{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);z-index:1000;background:rgba(6,6,11,.85);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--glass2);border-radius:12px;padding:8px 16px;display:flex;gap:14px;direction:rtl;align-items:center;white-space:nowrap}
+/* Old buttons hidden — now inside tools panel */
+.map-layer-btn,.map-track-btn{display:none!important}
+/* Legend — compact bottom strip */
+.map-legend{position:absolute;bottom:6px;left:6px;right:6px;display:flex;gap:4px;z-index:999;justify-content:center}
+.legend-item{display:flex;align-items:center;gap:3px;font-size:8px;color:var(--dim);font-weight:700;cursor:pointer;padding:4px 8px;border-radius:8px;background:rgba(6,6,11,.75);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--glass2);transition:all .25s var(--ease)}
+.legend-item.on{opacity:1}
+.legend-item:not(.on){opacity:.3}
+.legend-dot{width:6px;height:6px;border-radius:50%}
+/* Compass — compact 44px */
+.map-compass{position:absolute;top:56px;right:12px;z-index:1000;width:44px;height:44px;cursor:pointer}
+.mc-ring{width:44px;height:44px;border-radius:50%;background:rgba(6,6,11,.85);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--glass2);position:relative;display:flex;align-items:center;justify-content:center;transition:transform .3s ease-out}
+.mc-dirs{position:absolute;inset:0;font-size:6px;font-weight:800;color:var(--dim)}
+.mc-dirs span{position:absolute}
+.mc-dirs .mc-n{top:3px;left:50%;transform:translateX(-50%);color:var(--red)}
+.mc-dirs .mc-s{bottom:3px;left:50%;transform:translateX(-50%)}
+.mc-dirs .mc-e{right:4px;top:50%;transform:translateY(-50%)}
+.mc-dirs .mc-w{left:4px;top:50%;transform:translateY(-50%)}
+.mc-needle{position:absolute;top:50%;left:50%;width:0;height:0;border-left:3px solid transparent;border-right:3px solid transparent;border-bottom:14px solid var(--red);transform-origin:center center;transform:translate(-50%,-85%)}
+.mc-needle::after{content:'';width:0;height:0;border-left:3px solid transparent;border-right:3px solid transparent;border-top:10px solid var(--dim2);position:absolute;top:14px;left:-3px}
+.mc-dot{width:3px;height:3px;border-radius:50%;background:#fff;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1}
+.mc-deg{position:absolute;bottom:-14px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:800;color:var(--text);white-space:nowrap;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+/* Info bar — compact */
+.map-info-bar{position:absolute;bottom:36px;left:50%;transform:translateX(-50%);z-index:999;background:rgba(6,6,11,.8);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass2);border-radius:10px;padding:5px 12px;display:flex;gap:10px;direction:rtl;align-items:center;white-space:nowrap}
 .mib-item{text-align:center}
-.mib-val{font-size:13px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
-.mib-label{font-size:7px;color:var(--dim);font-weight:600;letter-spacing:.3px;margin-top:1px}
-.mib-sep{width:1px;height:22px;background:var(--dim3)}
-/* MapLibre overrides */
-.maplibregl-popup-content{background:rgba(19,19,30,.92)!important;backdrop-filter:blur(16px)!important;-webkit-backdrop-filter:blur(16px)!important;color:var(--text)!important;border-radius:12px!important;border:1px solid var(--glass2)!important;box-shadow:0 8px 32px rgba(0,0,0,.5)!important;padding:12px 16px!important}
-.maplibregl-popup-anchor-bottom .maplibregl-popup-tip{border-top-color:var(--card)!important}
-.maplibregl-popup-anchor-top .maplibregl-popup-tip{border-bottom-color:var(--card)!important}
-.maplibregl-popup-close-button{color:var(--dim)!important;font-size:18px!important;right:4px!important;top:2px!important}
+.mib-val{font-size:11px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
+.mib-label{font-size:6px;color:var(--dim);font-weight:600;letter-spacing:.3px;margin-top:1px}
+.mib-sep{width:1px;height:16px;background:var(--dim3)}
+/* MapLibre overrides — single definition */
+.maplibregl-popup-content{background:rgba(12,12,20,.94)!important;backdrop-filter:blur(20px)!important;-webkit-backdrop-filter:blur(20px)!important;color:var(--text)!important;border-radius:14px!important;border:1px solid rgba(232,184,75,.12)!important;box-shadow:0 12px 40px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.04)!important;padding:14px 16px!important}
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip{border-top-color:rgba(12,12,20,.94)!important}
+.maplibregl-popup-anchor-top .maplibregl-popup-tip{border-bottom-color:rgba(12,12,20,.94)!important}
+.maplibregl-popup-close-button{color:var(--dim)!important;font-size:16px!important;right:4px!important;top:2px!important}
 .maplibregl-ctrl-group{background:var(--card2)!important;border:1px solid var(--dim3)!important;border-radius:8px!important;overflow:hidden}
 .maplibregl-ctrl-group button{color:var(--gold)!important;width:28px!important;height:28px!important}
 .maplibregl-ctrl-group button+button{border-top:1px solid var(--dim3)!important}
 .maplibregl-ctrl-group button span{color:var(--gold)!important}
-.maplibregl-ctrl-attrib{display:block!important;max-width:72%;font-size:9px!important;line-height:1.3!important;background:rgba(22,19,16,.78)!important;color:#eee!important;border-radius:6px 0 0 0!important;padding:3px 6px!important}.maplibregl-ctrl-attrib a{color:#f0d39a!important}
+.maplibregl-ctrl-attrib{display:block!important;max-width:60%;font-size:8px!important;line-height:1.2!important;background:rgba(6,6,11,.7)!important;color:#ccc!important;border-radius:6px 0 0 0!important;padding:2px 5px!important}.maplibregl-ctrl-attrib a{color:#f0d39a!important}
 .user-dot{width:14px;height:14px;background:#5B9BD5;border:2px solid #fff;border-radius:50%;box-shadow:0 0 8px rgba(91,155,213,.6);animation:locPulse 2s infinite}
 @keyframes locPulse{0%{box-shadow:0 0 0 0 rgba(91,155,213,.6)}70%{box-shadow:0 0 0 12px rgba(91,155,213,0)}100%{box-shadow:0 0 0 0 rgba(91,155,213,0)}}
-.popup-nav-btn{display:block;margin-top:10px;padding:11px 10px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#06060B;border:none;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;width:100%;text-align:center;letter-spacing:.3px;box-shadow:0 4px 16px rgba(232,184,75,.25);transition:all .2s var(--ease)}
+.popup-nav-btn{display:block;margin-top:10px;padding:10px 10px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#06060B;border:none;border-radius:10px;font-size:12px;font-weight:800;cursor:pointer;width:100%;text-align:center;letter-spacing:.3px;box-shadow:0 4px 12px rgba(232,184,75,.2);transition:all .2s var(--ease)}
 .popup-nav-btn:active{transform:scale(.96)}
-.map-recenter-btn{position:absolute;bottom:140px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,var(--gold),var(--gold2));color:#06060B;border:none;border-radius:var(--radius3);padding:11px 24px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 4px 20px rgba(232,184,75,.3),0 8px 32px rgba(0,0,0,.4);display:none;z-index:9;white-space:nowrap;font-family:-apple-system,sans-serif;transition:all .2s var(--ease)}
+.map-recenter-btn{position:absolute;bottom:80px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,var(--gold),var(--gold2));color:#06060B;border:none;border-radius:var(--radius);padding:9px 20px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 4px 16px rgba(232,184,75,.25);display:none;z-index:9;white-space:nowrap;font-family:-apple-system,sans-serif;transition:all .2s var(--ease)}
 .map-recenter-btn:active{transform:translateX(-50%) scale(.96)}
 .popup-terrain{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:6px;font-size:9px;font-weight:700;border:1px solid var(--dim3)}
-.loc-marker{display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap;direction:rtl}
-.loc-dot{border-radius:50%;border:3px solid rgba(255,255,255,.97);flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,.6),0 0 0 2px rgba(0,0,0,.15);transition:transform .15s}
-.loc-dot.dot-truffle{box-shadow:0 2px 8px rgba(212,165,74,.7),0 0 16px rgba(212,165,74,.3),0 0 0 2px rgba(212,165,74,.2)}
-.loc-dot.dot-faydah{box-shadow:0 2px 8px rgba(98,168,66,.6),0 0 14px rgba(98,168,66,.25),0 0 0 2px rgba(98,168,66,.15)}
-.loc-name{font-size:16px;font-weight:900;letter-spacing:-.2px;direction:rtl;pointer-events:none;paint-order:stroke fill;-webkit-text-stroke:4px rgba(255,255,255,.97);text-shadow:0 2px 5px rgba(0,0,0,.6),0 0 12px rgba(255,255,255,.8)}
-.popup-premium{font-family:-apple-system,sans-serif;min-width:160px}
+.popup-premium{font-family:-apple-system,sans-serif;min-width:150px}
 .popup-cat-badge{display:inline-block;padding:3px 10px;border-radius:8px;font-size:9px;font-weight:800;letter-spacing:.3px;margin-bottom:6px}
-.popup-title{font-size:16px;font-weight:800;margin-bottom:2px}
-.popup-region{font-size:11px;color:var(--dim);margin-bottom:4px}
+.popup-title{font-size:15px;font-weight:800;margin-bottom:2px}
+.popup-region{font-size:10px;color:var(--dim);margin-bottom:4px}
 .popup-desc{font-size:10px;color:var(--dim2);line-height:1.4}
-.maplibregl-popup-content{background:rgba(12,12,20,.94)!important;backdrop-filter:blur(20px)!important;-webkit-backdrop-filter:blur(20px)!important;color:var(--text)!important;border-radius:16px!important;border:1px solid rgba(232,184,75,.12)!important;box-shadow:0 12px 40px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.04)!important;padding:14px 18px!important}
+/* SVG fallback map */
+.map-offline-fallback{position:absolute;inset:0;z-index:0;display:none;background:var(--bg);align-items:center;justify-content:center;flex-direction:column;gap:12px}
+.map-offline-fallback.show{display:flex}
+.map-offline-fallback svg{width:80%;max-width:320px;opacity:.6}
+.map-offline-label{color:var(--dim);font-size:11px;font-weight:600}
+/* Old DOM marker classes (kept for compat) */
+.loc-marker{display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap;direction:rtl}
+.loc-dot{border-radius:50%;border:3px solid rgba(255,255,255,.97);flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,.6);transition:transform .15s}
+.loc-name{font-size:16px;font-weight:900;direction:rtl;pointer-events:none}
 
 /* ===== TIPS TAB ===== */
 #t-tips{padding:16px}
@@ -599,8 +611,16 @@ body.nav-active main{padding-bottom:0!important}
         <button id="coord-go">ابحث</button>
         <div class="search-results" id="search-results"></div>
       </div>
-      <button class="map-layer-btn" id="map-layer-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>قمر صناعي</button>
-      <button class="map-track-btn" id="map-track-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:14px;height:14px"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>تسجيل</button>
+      <!-- Tools menu (replaces separate layer/track/recenter buttons) -->
+      <button class="map-tools-btn" id="map-tools-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg></button>
+      <div class="map-tools-panel" id="map-tools-panel">
+        <button class="map-tool-item" id="mt-layer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg><span id="mt-layer-name">قمر صناعي</span></button>
+        <button class="map-tool-item" id="mt-track"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>تسجيل</button>
+        <button class="map-tool-item" id="mt-recenter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="3"/></svg>موقعي</button>
+      </div>
+      <!-- Old buttons kept for JS compat (hidden by CSS) -->
+      <button class="map-layer-btn" id="map-layer-btn"></button>
+      <button class="map-track-btn" id="map-track-btn"></button>
       <div class="map-compass" id="map-compass">
         <div class="mc-ring" id="mc-ring">
           <div class="mc-dirs"><span class="mc-n">ش</span><span class="mc-s">ج</span><span class="mc-e">شر</span><span class="mc-w">غ</span></div>
@@ -610,6 +630,16 @@ body.nav-active main{padding-bottom:0!important}
         <div class="mc-deg" id="mc-deg">—°</div>
       </div>
       <div id="map-container"></div>
+      <!-- SVG fallback map for offline -->
+      <div class="map-offline-fallback" id="map-offline-fallback">
+        <svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+          <path d="M200 20 C160 20,100 60,80 100 C55 140,45 180,50 220 C55 260,80 300,120 340 C140 360,170 380,200 390 C230 380,260 360,280 340 C320 300,345 260,350 220 C355 180,345 140,320 100 C300 60,240 20,200 20Z" fill="rgba(232,184,75,.08)" stroke="var(--gold)" stroke-width="1.5" stroke-dasharray="6 3"/>
+          <text x="200" y="160" text-anchor="middle" fill="var(--dim)" font-size="14" font-weight="700" font-family="-apple-system,sans-serif">المملكة العربية السعودية</text>
+          <text x="200" y="185" text-anchor="middle" fill="var(--dim2)" font-size="10" font-family="-apple-system,sans-serif">لا يوجد اتصال بالإنترنت</text>
+          <circle cx="200" cy="230" r="4" fill="var(--gold)" opacity=".6"/><text x="200" y="250" text-anchor="middle" fill="var(--dim2)" font-size="8">مواقع الفقع محفوظة</text>
+        </svg>
+        <div class="map-offline-label">الخريطة غير متوفرة — المواقع محفوظة</div>
+      </div>
       <button class="map-recenter-btn" id="map-recenter-btn">📍 تتبع موقعي</button>
       <div class="map-info-bar" id="map-info-bar">
         <div class="mib-item"><div class="mib-val" id="mib-speed">—</div><div class="mib-label">كم/س</div></div>
@@ -619,7 +649,7 @@ body.nav-active main{padding-bottom:0!important}
         <div class="mib-item"><div class="mib-val" id="mib-coords">—</div><div class="mib-label">إحداثيات</div></div>
       </div>
       <div class="map-legend" id="map-legend">
-        <div class="legend-item on" data-cat="truffle"><div class="legend-dot" style="background:var(--gold)"></div>فقع <span class="legend-count"></span></div>
+        <div class="legend-item on" data-cat="truffle"><div class="legend-dot" style="background:var(--gold)"></div>فقع</div>
         <div class="legend-item on" data-cat="faydah"><div class="legend-dot" style="background:var(--green)"></div>فياض</div>
         <div class="legend-item on" data-cat="wadi"><div class="legend-dot" style="background:var(--blue)"></div>أودية</div>
         <div class="legend-item on" data-cat="shaaban"><div class="legend-dot" style="background:var(--cyan)"></div>شعبان</div>
@@ -2090,6 +2120,7 @@ function makeRasterStyle(tiles,attribution){
 
 function initMap(){
   if(glMap) return;
+  if(!navigator.onLine){checkMapOffline();return;}
   try{
     var s=STYLES[0];
     glMap=new maplibregl.Map({
@@ -2432,15 +2463,36 @@ function refreshMapData(){
   addNavLine();
 }
 
-// Layer toggle
-document.getElementById('map-layer-btn').addEventListener('click',function(){
+// Layer toggle (old button kept for compat, now also via tools panel)
+function doLayerSwitch(){
   if(!glMap) return;
   currentStyleIdx=(currentStyleIdx+1)%STYLES.length;
   var s=STYLES[currentStyleIdx];
   glMap.setStyle(s.type==='vector'?s.url:makeRasterStyle(s.tiles,s.attribution));
-  // style.load event will re-add markers and apply theme
-  this.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:12px;height:12px"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>'+s.name;
-});
+  var nameEl=document.getElementById('mt-layer-name');
+  if(nameEl) nameEl.textContent=s.name;
+}
+document.getElementById('map-layer-btn').addEventListener('click',doLayerSwitch);
+
+// === Tools menu ===
+(function(){
+  var btn=document.getElementById('map-tools-btn');
+  var panel=document.getElementById('map-tools-panel');
+  if(!btn||!panel) return;
+  btn.addEventListener('click',function(e){
+    e.stopPropagation();
+    panel.classList.toggle('show');
+  });
+  document.addEventListener('click',function(){panel.classList.remove('show');});
+  panel.addEventListener('click',function(e){e.stopPropagation();});
+  // Wire tools
+  document.getElementById('mt-layer').addEventListener('click',function(){doLayerSwitch();panel.classList.remove('show');});
+  document.getElementById('mt-track').addEventListener('click',function(){document.getElementById('map-track-btn').click();panel.classList.remove('show');});
+  document.getElementById('mt-recenter').addEventListener('click',function(){
+    if(glMap&&gLat!==null){glMap.flyTo({center:[gLng,gLat],zoom:14,duration:800});}
+    panel.classList.remove('show');
+  });
+})();
 
 // Legend filter — tap category to show/hide
 var hiddenCats={};
@@ -2483,18 +2535,19 @@ var trackStartTime=null;
 var trackLayerAdded=false;
 
 document.getElementById('map-track-btn').addEventListener('click',function(){
+  var mtTrack=document.getElementById('mt-track');
   if(!trackRecording){
     trackRecording=true;
     trackPoints=[];
     trackStartTime=Date.now();
     if(gLat!==null) trackPoints.push([gLng,gLat]);
     this.classList.add('recording');
-    this.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" style="width:14px;height:14px"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>إيقاف';
+    if(mtTrack) mtTrack.classList.add('recording');
     showMsg('بدأ تسجيل المسار');
   }else{
     trackRecording=false;
     this.classList.remove('recording');
-    this.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:14px;height:14px"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>تسجيل';
+    if(mtTrack) mtTrack.classList.remove('recording');
     var elapsed=Date.now()-trackStartTime;
     var mins=Math.floor(elapsed/60000);
     var totalDist=0;
@@ -2539,11 +2592,53 @@ function updateInfoBar(){
   if(coordsEl&&gLat!==null) coordsEl.textContent=gLat.toFixed(4)+', '+gLng.toFixed(4);
 }
 
-// ========== SERVICE WORKER ==========
+// ========== SERVICE WORKER (tile-aware caching) ==========
 if('serviceWorker' in navigator&&location.protocol==='https:'){
-  var swCode="self.addEventListener('install',function(){self.skipWaiting()});self.addEventListener('activate',function(e){e.waitUntil(self.clients.claim())});self.addEventListener('fetch',function(e){e.respondWith(caches.open('truffle-v4').then(function(c){return c.match(e.request).then(function(r){var f=fetch(e.request).then(function(res){if(res.ok)c.put(e.request,res.clone());return res}).catch(function(){return r});return r||f})}))});";
+  var swCode=[
+    "var TILE_CACHE='truffle-tiles-v1';",
+    "var APP_CACHE='truffle-app-v5';",
+    "var TILE_HOSTS=['server.arcgisonline.com','basemaps.cartocdn.com','tile.opentopomap.org','tiles.openfreemap.org','fonts.openmaptiles.org'];",
+    "var MAX_TILES=2000;",
+    "function isTile(url){for(var i=0;i<TILE_HOSTS.length;i++){if(url.indexOf(TILE_HOSTS[i])!==-1)return true;}return false;}",
+    "self.addEventListener('install',function(){self.skipWaiting()});",
+    "self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==TILE_CACHE&&k!==APP_CACHE&&k.indexOf('truffle')===0}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});",
+    "self.addEventListener('fetch',function(e){",
+    "  var url=e.request.url;",
+    "  if(isTile(url)){",
+    "    e.respondWith(caches.open(TILE_CACHE).then(function(c){return c.match(e.request).then(function(r){",
+    "      if(r)return r;",
+    "      return fetch(e.request).then(function(res){",
+    "        if(res.ok){var cl=res.clone();c.keys().then(function(ks){if(ks.length>MAX_TILES){for(var i=0;i<100&&i<ks.length;i++)c.delete(ks[i])}});c.put(e.request,cl);}",
+    "        return res;",
+    "      }).catch(function(){return r||new Response('',{status:404})});",
+    "    })}));",
+    "  }else{",
+    "    e.respondWith(caches.open(APP_CACHE).then(function(c){return c.match(e.request).then(function(r){",
+    "      var f=fetch(e.request).then(function(res){if(res.ok)c.put(e.request,res.clone());return res}).catch(function(){return r});",
+    "      return r||f;",
+    "    })}));",
+    "  }",
+    "});"
+  ].join('\n');
   try{var b=new Blob([swCode],{type:'application/javascript'});navigator.serviceWorker.register(URL.createObjectURL(b)).catch(function(){});}catch(ex){}
 }
+
+// ========== OFFLINE FALLBACK ==========
+var _offlineCheckTimer=null;
+function checkMapOffline(){
+  var fb=document.getElementById('map-offline-fallback');
+  var mc=document.getElementById('map-container');
+  if(!fb||!mc) return;
+  if(!navigator.onLine&&!glMap){
+    fb.classList.add('show');
+    mc.style.visibility='hidden';
+  }else{
+    fb.classList.remove('show');
+    mc.style.visibility='visible';
+  }
+}
+window.addEventListener('online',function(){checkMapOffline();if(!glMap){var mv=document.getElementById('map-view');if(mv&&mv.classList.contains('show'))initMap();}});
+window.addEventListener('offline',checkMapOffline);
 
 // ========== HOME DASHBOARD ==========
 function updateHomeDashboard(){
