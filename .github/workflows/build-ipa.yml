@@ -50,9 +50,10 @@ jobs:
             var pageLoaded = false
             var lastKnownLocation: CLLocation?
 
-            // Camera — AVCaptureVideoDataOutput (continuous smooth video stream)
+            // Camera — native preview layer (30fps smooth) + analysis frames
             var captureSession: AVCaptureSession?
             var videoOutput: AVCaptureVideoDataOutput?
+            var previewLayer: AVCaptureVideoPreviewLayer?
             var cameraRunning = false
             var frameCounter = 0
             let ciCtx = CIContext(options: [.useSoftwareRenderer: false])
@@ -95,6 +96,7 @@ jobs:
               webView.scrollView.contentInsetAdjustmentBehavior = .never
               webView.isOpaque = false
               webView.backgroundColor = .clear
+              webView.scrollView.backgroundColor = .clear
               view.addSubview(webView)
               NSLayoutConstraint.activate([
                 webView.topAnchor.constraint(equalTo: view.topAnchor),
@@ -196,13 +198,22 @@ jobs:
               self.videoOutput = video
               self.cameraRunning = true
               self.frameCounter = 0
-              logStep("S9-startRunning")
+
+              // Native preview layer — renders camera at 30fps directly on screen
+              logStep("S9-previewLayer")
+              let preview = AVCaptureVideoPreviewLayer(session: session)
+              preview.videoGravity = .resizeAspectFill
+              preview.frame = self.view.bounds
+              self.view.layer.insertSublayer(preview, below: self.webView.layer)
+              self.previewLayer = preview
+
+              logStep("S10-startRunning")
               cameraQueue.async {
                 session.startRunning()
                 DispatchQueue.main.async { [weak self] in
-                  self?.logStep("S10-running-video")
+                  self?.logStep("S11-running-preview")
                   self?.webView.evaluateJavaScript("if(window.nativeCameraReady)window.nativeCameraReady();", completionHandler: nil)
-                  self?.logStep("S11-done")
+                  self?.logStep("S12-done")
                 }
               }
             }
@@ -210,16 +221,18 @@ jobs:
             func stopNativeCamera() {
               cameraRunning = false
               frameCounter = 0
+              previewLayer?.removeFromSuperlayer()
+              previewLayer = nil
               cameraQueue.async { [weak self] in
                 self?.captureSession?.stopRunning()
               }
             }
 
-            // AVCaptureVideoDataOutputSampleBufferDelegate — continuous video frames
+            // AVCaptureVideoDataOutputSampleBufferDelegate — analysis frames only (preview is native layer)
             func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
               frameCounter += 1
-              // Send every 3rd frame (~10fps from 30fps camera)
-              guard frameCounter % 3 == 0, cameraRunning else { return }
+              // Send every 10th frame (~3fps) — only for analysis, NOT for display
+              guard frameCounter % 10 == 0, cameraRunning else { return }
 
               guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
               let ciImage = CIImage(cvPixelBuffer: pixelBuffer)

@@ -674,7 +674,7 @@ body.nav-active main{padding-bottom:0!important}
       <div class="sec-hdr" style="display:flex;justify-content:space-between;align-items:center">عن التطبيق<button style="background:none;border:none;color:var(--dim);font-size:10px;cursor:pointer" onclick="hideMoreSub()">رجوع</button></div>
       <div class="app-info">
         <div class="ai-logo"><svg viewBox="0 0 24 24" fill="#F5EFE6"><path d="M12 2C10.5 5 7 7 7 11.5C7 15 9.5 18 12 20C14.5 18 17 15 17 11.5C17 7 13.5 5 12 2Z"/></svg></div>
-        <p><b style="color:var(--text)">كاشف الفقع PRO</b><br>الإصدار ٤.٠<br><br>تطبيق ذكي لاكتشاف الفقع باستخدام<br>تحليل التربة والتشققات بالكاميرا<br><br>صنع بفخر في السعودية</p>
+        <p><b style="color:var(--text)">كاشف الفقع PRO</b><br>الإصدار ٤.٠<br><br>تطبيق ذكي لاكتشاف الفقع باستخدام<br>تحليل التربة والتشققات بالكاميرا<br><br>صنع بفخر في السعودية<br>Build #61</p>
       </div>
     </div>
   </section>
@@ -720,6 +720,21 @@ function switchTab(targetId){
   }
   var sec=document.getElementById(targetId);
   if(sec) sec.classList.add('active');
+  // Restore opaque backgrounds when leaving camera tab
+  if(targetId!=='t-detect'&&nativeLive){
+    document.body.style.background='';
+    document.documentElement.style.background='';
+    var cw=document.getElementById('cam-wrap');
+    if(cw) cw.style.background='#000';
+    var mainEl2=document.querySelector('main');
+    if(mainEl2) mainEl2.style.background='';
+    var detectSec2=document.getElementById('t-detect');
+    if(detectSec2) detectSec2.style.background='';
+    if(isNativeApp&&window.webkit&&window.webkit.messageHandlers.stopCamera){
+      window.webkit.messageHandlers.stopCamera.postMessage('stop');
+    }
+    nativeLive=false;
+  }
   if(targetId==='t-home') updateHomeDashboard();
   if(targetId==='t-detect') startCam();
   if(targetId==='t-hist') renderHist();
@@ -938,20 +953,31 @@ var liveCamCtx=liveCam.getContext('2d');
 var lastNativeFrame=null;
 var nativeLive=false;
 
-// Native LIVE camera — receives continuous frames from AVCaptureSession
+// Native LIVE camera — preview layer renders behind transparent webview
 window.nativeCameraReady=function(){
   vid.style.display='none';
-  liveCam.style.display='block';
+  liveCam.style.display='none';
   document.getElementById('cam-fb').style.display='none';
+  // Make camera area transparent so native preview layer shows through
+  var cw=document.getElementById('cam-wrap');
+  if(cw){cw.style.background='transparent';}
+  document.body.style.background='transparent';
+  document.documentElement.style.background='transparent';
+  var mainEl=document.querySelector('main');
+  if(mainEl){mainEl.style.background='transparent';}
+  var detectSec=document.getElementById('t-detect');
+  if(detectSec){detectSec.style.background='transparent';}
   camOK=true;nativeLive=true;
   resPanel.style.display='block';
   startScan();
 };
 window.nativeCameraFrame=function(dataUrl){
+  // Frame is for ANALYSIS ONLY — native preview layer handles display
   var img=new Image();
   img.onload=function(){
-    liveCam.width=img.width;liveCam.height=img.height;
-    liveCamCtx.drawImage(img,0,0);
+    // Draw to hidden canvas for analysis engine
+    cvs.width=img.width;cvs.height=img.height;
+    ctx.drawImage(img,0,0);
     lastNativeFrame=img;
   };
   img.src=dataUrl;
