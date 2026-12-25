@@ -251,6 +251,12 @@ body.nav-active main{padding-bottom:0!important}
 .loc-dot.dot-truffle{box-shadow:0 2px 8px rgba(212,165,74,.7),0 0 16px rgba(212,165,74,.3),0 0 0 2px rgba(212,165,74,.2)}
 .loc-dot.dot-faydah{box-shadow:0 2px 8px rgba(98,168,66,.6),0 0 14px rgba(98,168,66,.25),0 0 0 2px rgba(98,168,66,.15)}
 .loc-name{font-size:16px;font-weight:900;letter-spacing:-.2px;direction:rtl;pointer-events:none;paint-order:stroke fill;-webkit-text-stroke:4px rgba(255,255,255,.97);text-shadow:0 2px 5px rgba(0,0,0,.6),0 0 12px rgba(255,255,255,.8)}
+.popup-premium{font-family:-apple-system,sans-serif;min-width:160px}
+.popup-cat-badge{display:inline-block;padding:3px 10px;border-radius:8px;font-size:9px;font-weight:800;letter-spacing:.3px;margin-bottom:6px}
+.popup-title{font-size:16px;font-weight:800;margin-bottom:2px}
+.popup-region{font-size:11px;color:var(--dim);margin-bottom:4px}
+.popup-desc{font-size:10px;color:var(--dim2);line-height:1.4}
+.maplibregl-popup-content{background:rgba(12,12,20,.94)!important;backdrop-filter:blur(20px)!important;-webkit-backdrop-filter:blur(20px)!important;color:var(--text)!important;border-radius:16px!important;border:1px solid rgba(232,184,75,.12)!important;box-shadow:0 12px 40px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.04)!important;padding:14px 18px!important}
 
 /* ===== TIPS TAB ===== */
 #t-tips{padding:16px}
@@ -406,7 +412,7 @@ body.nav-active main{padding-bottom:0!important}
       ابدأ الكشف
     </button>
   </div>
-  <div class="splash-ver">Build #62</div>
+  <div class="splash-ver">Build #63</div>
 </div>
 
 <header>
@@ -742,7 +748,7 @@ body.nav-active main{padding-bottom:0!important}
       <div class="sec-hdr" style="display:flex;justify-content:space-between;align-items:center">عن التطبيق<button style="background:none;border:none;color:var(--dim);font-size:10px;cursor:pointer" onclick="hideMoreSub()">رجوع</button></div>
       <div class="app-info">
         <div class="ai-logo"><svg viewBox="0 0 24 24" fill="#F5EFE6"><path d="M12 2C10.5 5 7 7 7 11.5C7 15 9.5 18 12 20C14.5 18 17 15 17 11.5C17 7 13.5 5 12 2Z"/></svg></div>
-        <p><b style="color:var(--text)">كاشف الفقع PRO</b><br>الإصدار ٤.٠<br><br>تطبيق ذكي لاكتشاف الفقع باستخدام<br>تحليل التربة والتشققات بالكاميرا<br><br>صنع بفخر في السعودية<br>Build #62</p>
+        <p><b style="color:var(--text)">كاشف الفقع PRO</b><br>الإصدار ٤.٠<br><br>تطبيق ذكي لاكتشاف الفقع باستخدام<br>تحليل التربة والتشققات بالكاميرا<br><br>صنع بفخر في السعودية<br>Build #63</p>
       </div>
     </div>
   </section>
@@ -1688,8 +1694,9 @@ var LOCS=[
 ];
 
 var mapVisible=true;
-var catColors={truffle:'#D4A54A',wadi:'#5B9BD5',faydah:'#62A842',shaaban:'#4DB8A8',well:'#D4A853'};
+var catColors={truffle:'#E8B84B',wadi:'#60A5FA',faydah:'#4ADE80',shaaban:'#34D399',well:'#FBBF24'};
 var catTextColors={truffle:'#7A5518',wadi:'#1a5276',faydah:'#1b6b1b',shaaban:'#1a4a42',well:'#6b4e1f'};
+function getCatLabel(c){var l={truffle:'فقع',faydah:'فيضة',wadi:'وادي',shaaban:'شعيب',well:'قلبان'};return l[c]||c;}
 var hiddenCats={};
 
 // RTL text plugin for Arabic
@@ -1896,7 +1903,7 @@ function startNav(loc){
   document.getElementById('map-view').classList.add('nav-mode');
   document.body.classList.add('nav-active');
   navFollowMode=true;
-  updateNavPanel();refreshMapData();
+  updateNavPanel();refreshMapData();updateMarkerLabels();
   // Request compass permission on iOS when starting nav
   requestCompassPermission();
   // Enter 3D navigation mode — tilt + zoom + center on user
@@ -1932,7 +1939,7 @@ function exitNavMode(){
     el.innerHTML='<div class="user-dot"></div>';
     el.style.transform='';
   }
-  refreshMapData();
+  refreshMapData();updateMarkerLabels();
 }
 function updateNavMarker(){
   if(!glMap||gLat===null) return;
@@ -1968,6 +1975,7 @@ var currentStyleIdx=0;
 // Desert-first basemaps: topographic detail is the default, imagery remains available.
 var STYLES=[
   {name:'قمر صناعي',type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],attribution:'Tiles © Esri — Esri, Maxar, Earthstar Geographics'},
+  {name:'ليلي',type:'raster',tiles:['https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png'],attribution:'© CARTO, © OpenStreetMap'},
   {name:'تضاريس',type:'raster',tiles:['https://tile.opentopomap.org/{z}/{x}/{y}.png'],attribution:'© OpenStreetMap, SRTM | © OpenTopoMap'},
   {name:'خريطة عادية',type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],attribution:'Tiles © Esri'},
   {name:'أودية وشعبان',type:'vector',url:'https://tiles.openfreemap.org/styles/liberty',desert:true}
@@ -1975,6 +1983,7 @@ var STYLES=[
 
 function makeRasterStyle(tiles,attribution){
   return{version:8,
+    glyphs:'https://fonts.openmaptiles.org/{fontstack}/{range}.pbf',
     sources:{
       raster:{type:'raster',tiles:tiles,tileSize:256,maxzoom:19,attribution:attribution||''},
       'terrain-dem':{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:15}
@@ -2001,10 +2010,6 @@ function initMap(){
       attributionControl:true
     });
     glMap.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-left');
-    var labelTimer=null;
-    function throttledLabels(){if(!labelTimer){labelTimer=setTimeout(function(){updateMarkerLabels();labelTimer=null;},80);}}
-    glMap.on('move',throttledLabels);
-    glMap.on('zoom',throttledLabels);
     // Disable follow mode when user drags map manually
     glMap.on('dragstart',function(){if(navFollowMode){navFollowMode=false;showRecenterBtn(true);}});
 
@@ -2147,78 +2152,143 @@ function applyArabicLabels(){
 var terrainColors={'نفود':'#D4A54A','ردمية':'#8A7D6B','زقلة':'#A0522D'};
 var terrainIcons={'نفود':'۩','ردمية':'▪','زقلة':'▲'};
 
+var _clkCluster,_clkPoint,_enterCluster,_leaveCluster,_enterPoint,_leavePoint;
+
 function updateMarkerLabels(){
-  if(!glMap||!locMarkers.length) return;
-  var zoom=glMap.getZoom(), bounds=glMap.getBounds(), accepted=[];
-  // Always show all dots — never hide markers (unless filtered)
-  for(var v=0;v<locMarkers.length;v++){
-    if(hiddenCats&&hiddenCats[locMarkers[v].__loc.cat]) locMarkers[v].getElement().style.display='none';
-    else locMarkers[v].getElement().style.display='flex';
-  }
-  // Priority: truffle first, then faydah, then rest
-  var ranked=locMarkers.slice().sort(function(a,b){
-    var rank={truffle:4,faydah:3,well:2,wadi:1,shaaban:0};
-    return (rank[b.__loc.cat]||0)-(rank[a.__loc.cat]||0);
-  });
-  for(var i=0;i<ranked.length;i++){
-    var marker=ranked[i], loc=marker.__loc;
-    var label=marker.getElement().querySelector('.loc-name');
-    if(!label) continue;
-    if(!bounds.contains([loc.lng,loc.lat])){label.style.display='none';continue;}
-    // Zoom thresholds per category — truffle always shown
-    var isNav=navTarget&&navTarget.name===loc.name;
-    if(!isNav){
-      if(loc.cat==='truffle'&&zoom<3.5){label.style.display='none';continue;}
-      else if(loc.cat==='faydah'&&zoom<4.5){label.style.display='none';continue;}
-      else if(zoom<5.5){label.style.display='none';continue;}
+  if(!glMap) return;
+  try{
+    var src=glMap.getSource('locations');
+    if(!src) return;
+    var features=[];
+    for(var i=0;i<LOCS.length;i++){
+      var loc=LOCS[i];
+      if(hiddenCats[loc.cat]) continue;
+      var isNav=navTarget&&navTarget.name===loc.name;
+      features.push({type:'Feature',geometry:{type:'Point',coordinates:[loc.lng,loc.lat]},properties:{name:loc.name,region:loc.region,desc:loc.desc,cat:loc.cat,terrain:loc.terrain||'',isNav:isNav,idx:i}});
     }
-    var p=glMap.project([loc.lng,loc.lat]);
-    var width=Math.max(40,Math.min(140,(loc.name||'').length*8+12));
-    var pad=zoom>=10?4:zoom>=8?8:10;
-    var box={l:p.x-width-pad,r:p.x+16,t:p.y-12-pad,b:p.y+12+pad};
-    var collision=accepted.some(function(q){return !(box.r<q.l||box.l>q.r||box.b<q.t||box.t>q.b);});
-    if(!collision){label.style.display='inline';accepted.push(box);}
-    else label.style.display='none';
-  }
+    src.setData({type:'FeatureCollection',features:features});
+  }catch(e){}
 }
 
 function addLocationMarkers(){
+  // Remove old DOM markers (backward compat)
   for(var i=0;i<locMarkers.length;i++) locMarkers[i].remove();
   locMarkers=[];
-  var catSizes={truffle:22,faydah:18,wadi:14,shaaban:14,well:12};
+  // Remove old layers and source
+  var layerIds=['loc-clusters','loc-cluster-count','loc-unclustered-glow','loc-unclustered-point','loc-unclustered-label'];
+  for(var i=0;i<layerIds.length;i++){try{if(glMap.getLayer(layerIds[i]))glMap.removeLayer(layerIds[i]);}catch(e){}}
+  try{if(glMap.getSource('locations'))glMap.removeSource('locations');}catch(e){}
+  // Remove old event handlers
+  if(_clkCluster){try{glMap.off('click','loc-clusters',_clkCluster);}catch(e){}}
+  if(_clkPoint){try{glMap.off('click','loc-unclustered-point',_clkPoint);}catch(e){}}
+  if(_enterCluster){try{glMap.off('mouseenter','loc-clusters',_enterCluster);}catch(e){}}
+  if(_leaveCluster){try{glMap.off('mouseleave','loc-clusters',_leaveCluster);}catch(e){}}
+  if(_enterPoint){try{glMap.off('mouseenter','loc-unclustered-point',_enterPoint);}catch(e){}}
+  if(_leavePoint){try{glMap.off('mouseleave','loc-unclustered-point',_leavePoint);}catch(e){}}
+
+  // Build GeoJSON from LOCS
+  var features=[];
   for(var i=0;i<LOCS.length;i++){
-    var loc=LOCS[i], col=catColors[loc.cat]||'#888';
-    var textCol=catTextColors[loc.cat]||'#333';
+    var loc=LOCS[i];
+    if(hiddenCats[loc.cat]) continue;
     var isNav=navTarget&&navTarget.name===loc.name;
-    var el=document.createElement('div');
-    el.className='loc-marker';
-    var sz=isNav?20:(catSizes[loc.cat]||12);
-    var dotClass='loc-dot'+(loc.cat==='truffle'?' dot-truffle':loc.cat==='faydah'?' dot-faydah':'');
-    el.innerHTML='<div class="'+dotClass+'" style="width:'+sz+'px;height:'+sz+'px;background:'+col+(isNav?';box-shadow:0 0 18px '+col:'')+'"></div><span class="loc-name" style="color:'+textCol+';display:none">'+loc.name+'</span>';
-    var marker=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([loc.lng,loc.lat]).addTo(glMap);
-    marker.__loc=loc;
-    (function(loc,col,element){
-      element.addEventListener('click',function(e){
-        e.stopPropagation();
-        var terrainHTML='';
-        if(loc.terrain){
-          var tc=terrainColors[loc.terrain]||'#888';
-          terrainHTML='<div style="margin-top:5px"><span class="popup-terrain" style="background:'+tc+'22;color:'+tc+';border-color:'+tc+'44">'+(terrainIcons[loc.terrain]||'')+' '+loc.terrain+'</span></div>';
-        }
-        var distHTML='';
-        if(gLat!==null){
-          var d=haversine(gLat,gLng,loc.lat,loc.lng);
-          distHTML='<div style="margin-top:5px;font-size:11px;color:var(--gold);font-weight:700">'+formatDist(d)+' منك</div>';
-        }
-        new maplibregl.Popup({offset:15,closeButton:true,maxWidth:'220px'})
-          .setLngLat([loc.lng,loc.lat])
-          .setHTML('<div style="direction:rtl;font-family:-apple-system,sans-serif;min-width:130px"><b style="color:'+col+';font-size:15px">'+loc.name+'</b><br><span style="font-size:11px;color:#888">'+loc.region+'</span><br><span style="font-size:10px;color:#aaa">'+loc.desc+'</span>'+terrainHTML+distHTML+'<button class="popup-nav-btn" onclick="startNavFromMap(\''+loc.name.replace(/'/g,"\\'")+'\')">ابدأ الملاحة</button></div>')
-          .addTo(glMap);
-      });
-    })(loc,col,el);
-    locMarkers.push(marker);
+    features.push({type:'Feature',geometry:{type:'Point',coordinates:[loc.lng,loc.lat]},properties:{name:loc.name,region:loc.region,desc:loc.desc,cat:loc.cat,terrain:loc.terrain||'',isNav:isNav,idx:i}});
   }
-  updateMarkerLabels();
+
+  glMap.addSource('locations',{
+    type:'geojson',
+    data:{type:'FeatureCollection',features:features},
+    cluster:true,
+    clusterMaxZoom:10,
+    clusterRadius:60
+  });
+
+  // Cluster circles
+  glMap.addLayer({
+    id:'loc-clusters',type:'circle',source:'locations',
+    filter:['has','point_count'],
+    paint:{
+      'circle-color':['step',['get','point_count'],'#E8B84B',10,'#D4A035',30,'#A07828'],
+      'circle-radius':['step',['get','point_count'],20,10,26,30,34],
+      'circle-stroke-width':3,
+      'circle-stroke-color':'rgba(232,184,75,0.25)',
+      'circle-opacity':0.88
+    }
+  });
+  // Cluster count
+  glMap.addLayer({
+    id:'loc-cluster-count',type:'symbol',source:'locations',
+    filter:['has','point_count'],
+    layout:{'text-field':'{point_count_abbreviated}','text-font':['Noto Sans Bold'],'text-size':13,'text-allow-overlap':true},
+    paint:{'text-color':'#fff'}
+  });
+  // Unclustered glow
+  glMap.addLayer({
+    id:'loc-unclustered-glow',type:'circle',source:'locations',
+    filter:['!',['has','point_count']],
+    paint:{
+      'circle-color':['match',['get','cat'],'truffle','#E8B84B','wadi','#60A5FA','faydah','#4ADE80','shaaban','#34D399','well','#FBBF24','#888'],
+      'circle-radius':['case',['get','isNav'],22,['match',['get','cat'],'truffle',16,'faydah',13,'well',11,10]],
+      'circle-blur':0.6,'circle-opacity':0.3
+    }
+  });
+  // Unclustered points
+  glMap.addLayer({
+    id:'loc-unclustered-point',type:'circle',source:'locations',
+    filter:['!',['has','point_count']],
+    paint:{
+      'circle-color':['match',['get','cat'],'truffle','#E8B84B','wadi','#60A5FA','faydah','#4ADE80','shaaban','#34D399','well','#FBBF24','#888'],
+      'circle-radius':['case',['get','isNav'],11,['match',['get','cat'],'truffle',8,'faydah',7,'well',6,'wadi',6,'shaaban',6,6]],
+      'circle-stroke-width':2.5,'circle-stroke-color':'rgba(255,255,255,0.9)'
+    }
+  });
+  // Labels
+  glMap.addLayer({
+    id:'loc-unclustered-label',type:'symbol',source:'locations',
+    filter:['!',['has','point_count']],
+    layout:{
+      'text-field':['get','name'],'text-font':['Noto Sans Bold'],'text-size':12,
+      'text-offset':[0,1.6],'text-anchor':'top','text-allow-overlap':false,'text-optional':true,
+      'text-max-width':8,'symbol-sort-key':['match',['get','cat'],'truffle',0,'faydah',1,'well',2,'wadi',3,'shaaban',4,5]
+    },
+    paint:{
+      'text-color':['match',['get','cat'],'truffle','#E8B84B','wadi','#60A5FA','faydah','#4ADE80','shaaban','#34D399','well','#FBBF24','#aaa'],
+      'text-halo-color':'rgba(0,0,0,0.85)','text-halo-width':1.8,'text-halo-blur':0.4
+    }
+  });
+
+  // Click handlers
+  _clkCluster=function(e){
+    var f=glMap.queryRenderedFeatures(e.point,{layers:['loc-clusters']});
+    if(!f.length)return;
+    glMap.getSource('locations').getClusterExpansionZoom(f[0].properties.cluster_id,function(err,z){
+      if(err)return;
+      glMap.easeTo({center:f[0].geometry.coordinates,zoom:z+1,duration:500});
+    });
+  };
+  _clkPoint=function(e){
+    var f=glMap.queryRenderedFeatures(e.point,{layers:['loc-unclustered-point']});
+    if(!f.length)return;
+    var p=f[0].properties,coords=f[0].geometry.coordinates.slice(),col=catColors[p.cat]||'#E8B84B';
+    var terrainHTML='';
+    if(p.terrain){var tc=terrainColors[p.terrain]||'#888';terrainHTML='<div style="margin-top:8px"><span class="popup-terrain" style="background:'+tc+'22;color:'+tc+';border-color:'+tc+'44">'+(terrainIcons[p.terrain]||'')+' '+p.terrain+'</span></div>';}
+    var distHTML='';
+    if(gLat!==null){var d=haversine(gLat,gLng,coords[1],coords[0]);distHTML='<div style="margin-top:6px;font-size:11px;color:var(--gold);font-weight:700">'+formatDist(d)+' منك</div>';}
+    new maplibregl.Popup({offset:15,closeButton:true,maxWidth:'250px'})
+      .setLngLat(coords)
+      .setHTML('<div class="popup-premium" style="direction:rtl"><div class="popup-cat-badge" style="background:'+col+'22;color:'+col+'">'+getCatLabel(p.cat)+'</div><div class="popup-title" style="color:'+col+'">'+p.name+'</div><div class="popup-region">'+p.region+'</div><div class="popup-desc">'+p.desc+'</div>'+terrainHTML+distHTML+'<button class="popup-nav-btn" onclick="startNavFromMap(\''+p.name.replace(/'/g,"\\'")+'\')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:14px;height:14px;vertical-align:-2px;margin-left:4px"><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg> ابدأ الملاحة</button></div>')
+      .addTo(glMap);
+  };
+  _enterCluster=function(){glMap.getCanvas().style.cursor='pointer';};
+  _leaveCluster=function(){glMap.getCanvas().style.cursor='';};
+  _enterPoint=function(){glMap.getCanvas().style.cursor='pointer';};
+  _leavePoint=function(){glMap.getCanvas().style.cursor='';};
+  glMap.on('click','loc-clusters',_clkCluster);
+  glMap.on('click','loc-unclustered-point',_clkPoint);
+  glMap.on('mouseenter','loc-clusters',_enterCluster);
+  glMap.on('mouseleave','loc-clusters',_leaveCluster);
+  glMap.on('mouseenter','loc-unclustered-point',_enterPoint);
+  glMap.on('mouseleave','loc-unclustered-point',_leavePoint);
 }
 
 function updateUserMarker(){
@@ -2287,11 +2357,6 @@ document.getElementById('map-legend').addEventListener('click',function(e){
   var cat=item.dataset.cat;
   if(hiddenCats[cat]){delete hiddenCats[cat];item.classList.add('on');}
   else{hiddenCats[cat]=true;item.classList.remove('on');}
-  for(var i=0;i<locMarkers.length;i++){
-    var mk=locMarkers[i];
-    if(hiddenCats[mk.__loc.cat]) mk.getElement().style.display='none';
-    else mk.getElement().style.display='flex';
-  }
   updateMarkerLabels();
 });
 
